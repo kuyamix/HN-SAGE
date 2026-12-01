@@ -24,12 +24,17 @@ async def auto_ingest_loop():
         try:
             log.info("Background Task: Fetching latest stories...")
             # Run in threadpool so it doesn't block the async event loop
-            await asyncio.to_thread(run_hn_ingest, 20)
-            await asyncio.to_thread(run_lobsters_ingest, 10)
+            hn_count = await asyncio.to_thread(run_hn_ingest, 20)
+            lob_count = await asyncio.to_thread(run_lobsters_ingest, 10)
+            log.info(f"Background Task: Ingested {hn_count} HN, {lob_count} Lobsters.")
+            
+            # Run ETL to update the Data Warehouse
+            from src.scripts.etl import run_etl
+            await asyncio.to_thread(run_etl)
             
             # Reload the FAISS index into memory so the new vectors are searchable!
             init_retrieval() 
-            log.info("Background Task: Ingestion complete. Index reloaded.")
+            log.info("Background Task: ETL and Index reloaded.")
             
         except Exception as e:
             log.error(f"Background Task Error: {e}")
@@ -49,8 +54,11 @@ async def lifespan(app: FastAPI):
     if story_count == 0:
         log.warning("Database is empty! Bootstrapping initial data...")
         from src.ingest.sources.hackernews import run_hn_ingest
+        from src.scripts.etl import run_etl
+        
         # Fetch just 10 stories to get the app working immediately
         await asyncio.to_thread(run_hn_ingest, 10)
+        await asyncio.to_thread(run_etl)
         log.info("Bootstrap complete.")
         
     log.info("Loading retrieval engine...")

@@ -1,4 +1,5 @@
 # src/ingest/sources/lobsters.py
+import sys
 import time
 import logging
 import requests
@@ -15,27 +16,31 @@ class LobstersAdapter:
     id = "lobsters"
 
     def fetch_ids(self, limit: int) -> list[str]:
-        log.info(f"Fetching {limit} ids from Lobsters (paginated)…")
+        log.info(f"Fetching {limit} ids from Lobsters (paginated)...")
         ids = []
         page = 1
         while len(ids) < limit:
-            r = requests.get(f"{BASE}/hottest.json?page={page}", headers=HEADERS, timeout=10)
-            if r.status_code != 200:
-                break
-            
-            stories = r.json()
-            if not stories: 
-                break
+            try:
+                r = requests.get(f"{BASE}/hottest.json?page={page}", headers=HEADERS, timeout=15)
+                if r.status_code != 200:
+                    break
                 
-            ids.extend([s["short_id"] for s in stories])
-            page += 1
-            time.sleep(0.5)
+                stories = r.json()
+                if not stories: 
+                    break
+                    
+                ids.extend([s["short_id"] for s in stories])
+                page += 1
+                time.sleep(0.5)
+            except requests.exceptions.RequestException as e:
+                log.error(f"Network error fetching Lobsters page {page}: {e}")
+                break
             
         return ids[:limit]
 
     def fetch_doc(self, native_id: str) -> RawDoc | None:
         try:
-            r = requests.get(f"{BASE}/s/{native_id}.json", headers=HEADERS, timeout=10)
+            r = requests.get(f"{BASE}/s/{native_id}.json", headers=HEADERS, timeout=15)
             if r.status_code != 200:
                 return None
             s = r.json()
@@ -79,8 +84,14 @@ def run_lobsters_ingest(limit=25):
     """Reusable function for background tasks and CLI."""
     adapter = LobstersAdapter()
     ids = adapter.fetch_ids(limit)
+    
+    log.info(f"Successfully got {len(ids)} Lobsters IDs. Starting individual fetches...")
+    
     docs = []
-    for native_id in ids:
+    for i, native_id in enumerate(ids, 1):
+        if i % 10 == 0 or i == 1:
+            log.info(f"Fetching Lobsters doc {i}/{len(ids)}...")
+            
         doc = adapter.fetch_doc(native_id)
         if doc:
             docs.append(doc)
@@ -92,6 +103,10 @@ def run_lobsters_ingest(limit=25):
     return 0
 
 if __name__ == "__main__":
+    # Force UTF-8 to prevent Windows PowerShell hangs
+    if sys.stdout.encoding != 'utf-8':
+        sys.stdout.reconfigure(encoding='utf-8')
+        
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     log.info("Starting Lobsters ingestion...")
     count = run_lobsters_ingest(limit=50)

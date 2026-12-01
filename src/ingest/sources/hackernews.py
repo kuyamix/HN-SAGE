@@ -1,5 +1,6 @@
 # src/ingest/sources/hackernews.py
 import os
+import sys
 import time
 import logging
 import requests
@@ -12,7 +13,7 @@ BASE = "https://hacker-news.firebaseio.com/v0"
 log = logging.getLogger("ingest.hn")
 
 def fetch_json(url: str):
-    r = requests.get(url, timeout=10)
+    r = requests.get(url, timeout=15)
     r.raise_for_status()
     return r.json()
 
@@ -46,9 +47,15 @@ class HackerNewsAdapter:
     id = "hn"
 
     def fetch_ids(self, limit: int) -> list[str]:
-        log.info(f"Fetching topstories ids…")
-        ids = fetch_json(f"{BASE}/topstories.json")[:limit]
-        return [str(i) for i in ids]
+        log.info(f"Fetching topstories ids...")
+        try:
+            r = requests.get(f"{BASE}/topstories.json", timeout=15)
+            r.raise_for_status()
+            ids = r.json()[:limit]
+            return [str(i) for i in ids]
+        except requests.exceptions.RequestException as e:
+            log.error(f"Network error fetching IDs: {e}")
+            return []
 
     def fetch_doc(self, native_id: str) -> RawDoc | None:
         try: 
@@ -76,9 +83,22 @@ class HackerNewsAdapter:
 def run_hn_ingest(limit=20):
     """Reusable function for background tasks and CLI."""
     adapter = HackerNewsAdapter()
-    ids = adapter.fetch_ids(limit)
+    
+    log.info(f"Requesting {limit} IDs from Hacker News API...")
+    
+    try:
+        ids = adapter.fetch_ids(limit)
+    except Exception as e:
+        log.error(f"Failed to fetch IDs: {e}")
+        return 0
+        
+    log.info(f"Successfully got {len(ids)} IDs. Starting individual fetches...")
+    
     docs = []
-    for native_id in ids:
+    for i, native_id in enumerate(ids, 1):
+        if i % 10 == 0 or i == 1:
+            log.info(f"Fetching doc {i}/{len(ids)}...")
+            
         doc = adapter.fetch_doc(native_id)
         if doc:
             docs.append(doc)
@@ -90,6 +110,10 @@ def run_hn_ingest(limit=20):
     return 0
 
 if __name__ == "__main__":
+    # Force UTF-8 to prevent Windows PowerShell hangs
+    if sys.stdout.encoding != 'utf-8':
+        sys.stdout.reconfigure(encoding='utf-8')
+        
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     log.info("Starting HN ingestion...")
     count = run_hn_ingest(limit=INGEST_LIMIT)
