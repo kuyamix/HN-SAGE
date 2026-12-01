@@ -1,9 +1,10 @@
 # src/api/routes.py
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Depends
 from fastapi.responses import StreamingResponse
 from src.core import retrieval, llm
 from src.config import RETRIEVAL_MODE, OLLAMA_MODEL, LLM_MODEL, LLM_PROVIDER
 from src.db import get_db
+from src.api.security import verify_api_key  # <-- Import security
 
 router = APIRouter()
 
@@ -23,16 +24,16 @@ def health():
         "llm_model": f"{LLM_PROVIDER}/{active_model}"
     }
 
-@router.get("/search")
+@router.get("/search", dependencies=[Depends(verify_api_key)])
 def search(q: str, k: int = Query(10, ge=1, le=30)):
     return retrieval.hybrid_search(q, k=k)
 
-@router.get("/ask/stream")
+@router.get("/ask/stream", dependencies=[Depends(verify_api_key)])
 def ask_stream(q: str, k: int = Query(8, ge=1, le=30)):
     hits = retrieval.hybrid_search(q, k=k)
     return StreamingResponse(llm.stream_llm_response(q, hits), media_type="application/x-ndjson")
 
-@router.get("/analytics")
+@router.get("/analytics", dependencies=[Depends(verify_api_key)])
 def analytics():
     """Analytics endpoint querying the Data Warehouse."""
     with get_db() as conn:

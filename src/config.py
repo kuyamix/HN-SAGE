@@ -37,3 +37,10 @@ PRUNE_REBUILD_THRESHOLD = float(os.getenv("PRUNE_REBUILD_THRESHOLD", "0.05"))
 # Retrieval Settings
 RETRIEVAL_MODE = os.getenv("RETRIEVAL_MODE", "hybrid")
 MMR_LAMBDA = float(os.getenv("MMR_LAMBDA", "0.5"))
+
+# Security Settings
+SECRET_API_KEY = os.getenv("SECRET_API_KEY", "dev-key-123")
+
+# Login Settings
+SECRET_API_KEY = os.getenv("SECRET_API_KEY", "dev-key-123")
+SESSION_SECRET = os.getenv("SESSION_SECRET", "super-secret-session-key-change-in-prod")
