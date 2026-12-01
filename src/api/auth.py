@@ -11,10 +11,11 @@ router = APIRouter()
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 serializer = URLSafeTimedSerializer(SESSION_SECRET)
 
-templates = Jinja2Templates(directory=Path(__file__).parent.parent.parent / "static")
+STATIC_DIR = Path(__file__).parent.parent.parent / "static"
+templates = Jinja2Templates(directory=STATIC_DIR)
 
-# Dummy user database (in a real app, this would be a SQLite table)
-# Password for "admin" is "password123"
+# Dummy user database (admin / password123)
+# In production, this would be a SQLite table
 FAKE_USERS_DB = {
     "admin": pwd_context.hash("password123")
 }
@@ -29,8 +30,6 @@ def verify_session_token(token: str):
     except (SignatureExpired, BadTimeSignature):
         return None
 
-# --- Routes ---
-
 @router.get("/login", response_class=HTMLResponse)
 async def login_page(request: Request):
     return templates.TemplateResponse("login.html", {"request": request})
@@ -44,7 +43,6 @@ async def login(request: Request, username: str = Form(...), password: str = For
             "error": "Invalid username or password"
         })
     
-    # Create session cookie
     token = create_session_token(username)
     response = RedirectResponse(url="/", status_code=303)
     response.set_cookie(
@@ -62,7 +60,6 @@ async def logout():
     response.delete_cookie("session_token")
     return response
 
-# --- Dependency for protecting routes ---
 async def require_login(request: Request):
     token = request.cookies.get("session_token")
     if not token or not verify_session_token(token):

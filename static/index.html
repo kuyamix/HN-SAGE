@@ -6,17 +6,18 @@
   <meta name="color-scheme" content="light dark">
   <meta name="description" content="Local AI reader for Hacker News and Lobsters.">
   <title>HN-Sage | Multi-Source RAG</title>
-  <link rel="stylesheet" href="style.css">
-  <!-- NEW: Chart.js for Analytics Dashboard -->
+  <link rel="stylesheet" href="/static/style.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
 
   <header>
     <h1><span class="logo">🔥</span> HN-Sage</h1>
+    <a href="/logout" style="font-size:0.9rem; color:var(--muted); text-decoration:none; font-weight:600;">Logout</a>
   </header>
   <p class="subtitle">Hacker News + Lobsters, read + asked offline. Press <kbd>?</kbd> for shortcuts.</p>
 
+  <!-- ... rest of the HTML stays exactly the same ... -->
   <nav class="toolbar" aria-label="Feed selection">
     <button data-feed="topstories" aria-pressed="true">Top</button>
     <button data-feed="newstories" aria-pressed="false">New</button>
@@ -33,7 +34,6 @@
     <button id="mode-keyword" aria-pressed="true" style="flex:1; font-size:0.85rem; padding:5px;">Keyword</button>
     <button id="mode-semantic" aria-pressed="false" style="flex:1; font-size:0.85rem; padding:5px;">🔍 Semantic</button>
     <button id="mode-ask" aria-pressed="false" style="flex:1; font-size:0.85rem; padding:5px;">🤖 Ask AI</button>
-    <!-- NEW: Analytics Button -->
     <button id="mode-analytics" aria-pressed="false" style="flex:1; font-size:0.85rem; padding:5px;">📊 Analytics</button>
   </div>
 
@@ -76,6 +76,6 @@
     </div>
   </div>
 
-  <script src="app.js"></script>
+  <script src="/static/app.js"></script>
 </body>
 </html>

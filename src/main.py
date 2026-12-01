@@ -3,14 +3,17 @@ import logging
 import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 
 from src.config import DB_PATH, INDEX_PATH
 from src.db import migrate, get_db
 from src.core.retrieval import init_retrieval
 from src.api.routes import router as api_router
+from src.api import auth
+from src.api.auth import require_login
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("main")
@@ -23,23 +26,19 @@ async def auto_ingest_loop():
     while True:
         try:
             log.info("Background Task: Fetching latest stories...")
-            # Run in threadpool so it doesn't block the async event loop
             hn_count = await asyncio.to_thread(run_hn_ingest, 20)
             lob_count = await asyncio.to_thread(run_lobsters_ingest, 10)
             log.info(f"Background Task: Ingested {hn_count} HN, {lob_count} Lobsters.")
             
-            # Run ETL to update the Data Warehouse
             from src.scripts.etl import run_etl
             await asyncio.to_thread(run_etl)
             
-            # Reload the FAISS index into memory so the new vectors are searchable!
             init_retrieval() 
             log.info("Background Task: ETL and Index reloaded.")
             
         except Exception as e:
             log.error(f"Background Task Error: {e}")
             
-        # Sleep for 1 hour (3600 seconds)
         await asyncio.sleep(3600)
 
 @asynccontextmanager
@@ -47,7 +46,6 @@ async def lifespan(app: FastAPI):
     log.info("Ensuring schema...")
     migrate()
     
-    # Check if DB is empty (e.g. on a fresh Render deploy)
     with get_db() as conn:
         story_count = conn.execute("SELECT COUNT(*) FROM stories").fetchone()[0]
     
@@ -56,7 +54,6 @@ async def lifespan(app: FastAPI):
         from src.ingest.sources.hackernews import run_hn_ingest
         from src.scripts.etl import run_etl
         
-        # Fetch just 10 stories to get the app working immediately
         await asyncio.to_thread(run_hn_ingest, 10)
         await asyncio.to_thread(run_etl)
         log.info("Bootstrap complete.")
@@ -67,17 +64,26 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         log.error(f"Could not load FAISS index: {e}")
     
-    # Start the background loop
     task = asyncio.create_task(auto_ingest_loop())
     
     yield
     
-    # Cleanup
     task.cancel()
 
 app = FastAPI(lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+# 1. Auth Routes (Public)
+app.include_router(auth.router)
+
+# 2. API Routes (Public, protected by session cookie in frontend)
 app.include_router(api_router)
 
+# 3. Serve Static Files
 STATIC_DIR = Path(__file__).parent.parent / "static"
-app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+# 4. Protected Frontend Entrypoint
+@app.get("/", response_class=FileResponse, dependencies=[Depends(require_login)])
+async def serve_index():
+    return FileResponse(STATIC_DIR / "index.html")

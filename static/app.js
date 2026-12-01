@@ -2,7 +2,6 @@
 
 const HN_API = "https://hacker-news.firebaseio.com/v0";
 const LOCAL_API = ""; 
-const API_KEY = "dev-key-123"; // MUST match your .env SECRET_API_KEY
 const LIMIT = 15;
 const FEED_LABELS = {
   topstories: "Top", newstories: "New", beststories: "Best",
@@ -98,7 +97,7 @@ function readURL() {
 // ---------- Backend health ----------
 async function checkBackend() {
   try {
-    const res = await fetch(`${LOCAL_API}/health`); // Health remains public
+    const res = await fetch(`${LOCAL_API}/health`);
     if (!res.ok) throw new Error();
     const h = await res.json();
     statusEl.textContent = `Backend ok · ${h.story_rows} stories · ${h.llm_model}`;
@@ -313,9 +312,8 @@ async function runAskStreaming(query) {
 
   let sources = [];
   try {
-    const res = await fetch(`${LOCAL_API}/ask/stream?q=${encodeURIComponent(query)}`, {
-      headers: { "X-API-Key": API_KEY }
-    });
+    // No custom headers needed. The browser sends the session cookie automatically.
+    const res = await fetch(`${LOCAL_API}/ask/stream?q=${encodeURIComponent(query)}`);
     if (!res.ok) throw new Error(`Server returned ${res.status}`);
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
@@ -383,9 +381,8 @@ function applyFilter() {
 async function runSemantic(q) {
   renderLoading("Searching by meaning…");
   try {
-    const res = await fetch(`${LOCAL_API}/search?q=${encodeURIComponent(q)}&k=10`, {
-      headers: { "X-API-Key": API_KEY }
-    });
+    // No custom headers needed.
+    const res = await fetch(`${LOCAL_API}/search?q=${encodeURIComponent(q)}&k=10`);
     if (!res.ok) throw new Error(`Server returned ${res.status}`);
     const hits = await res.json();
     if (!hits.length) {
@@ -407,9 +404,8 @@ async function loadAnalytics() {
   renderLoading("Loading Analytics...");
   
   try {
-    const res = await fetch(`${LOCAL_API}/analytics`, {
-      headers: { "X-API-Key": API_KEY }
-    });
+    // No custom headers needed.
+    const res = await fetch(`${LOCAL_API}/analytics`);
     if (!res.ok) throw new Error(`Server returned ${res.status}`);
     const data = await res.json();
     
