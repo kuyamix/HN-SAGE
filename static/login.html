@@ -1,45 +1,385 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="color-scheme" content="light dark">
-  <title>Login | HN-Sage</title>
-  <link rel="stylesheet" href="/static/style.css">
-  <style>
-    body { display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
-    .login-card { background: var(--card-bg); padding: 40px; border-radius: var(--radius); box-shadow: var(--shadow); width: 100%; max-width: 400px; border: 1px solid var(--border); }
-    .login-card h2 { margin-top: 0; text-align: center; color: var(--accent); }
-    .form-group { margin-bottom: 20px; }
-    .form-group label { display: block; margin-bottom: 5px; font-weight: 600; font-size: 0.9rem; }
-    .form-group input { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); font-family: inherit; }
-    .form-group input:focus { outline: 2px solid var(--accent); }
-    .form-group button { width: 100%; padding: 12px; background: var(--accent); color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; margin-top: 10px; font-size: 1rem; }
-    .form-group button:hover { background: var(--accent-hover); }
-    .error { color: var(--error-text); background: var(--error-bg); border: 1px solid var(--error-border); padding: 10px; border-radius: 6px; text-align: center; margin-bottom: 15px; font-size: 0.9rem; }
-    .hint { text-align: center; font-size: 0.8rem; color: var(--muted); margin-top: 20px; }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>{% if is_register %}Create Account{% else %}Sign In{% endif %} | HN-Sage</title>
+
+    <link rel="stylesheet" href="/static/style.css">
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 24px;
+            background:
+                radial-gradient(
+                    circle at top left,
+                    rgba(255, 107, 53, 0.10),
+                    transparent 35%
+                ),
+                var(--bg);
+            font-family: inherit;
+        }
+
+        .auth-wrapper {
+            width: 100%;
+            max-width: 420px;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .brand {
+            text-align: center;
+            margin-bottom: 28px;
+        }
+
+        .brand-icon {
+            display: inline-flex;
+            justify-content: center;
+            align-items: center;
+            width: 58px;
+            height: 58px;
+            margin-bottom: 14px;
+            border-radius: 18px;
+            background: rgba(255, 107, 53, 0.12);
+            font-size: 30px;
+        }
+
+        .brand h1 {
+            margin: 0;
+            font-size: 2rem;
+            font-weight: 800;
+            letter-spacing: -1px;
+            color: var(--text);
+        }
+
+        .brand h1 span {
+            color: var(--accent);
+        }
+
+        .brand p {
+            margin: 8px 0 0;
+            color: var(--muted, #888);
+            font-size: 0.95rem;
+        }
+
+        .auth-card {
+            background: var(--card-bg);
+            padding: 36px;
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            box-shadow: var(--shadow);
+        }
+
+        .auth-header {
+            margin-bottom: 26px;
+        }
+
+        .auth-header h2 {
+            margin: 0 0 8px;
+            font-size: 1.5rem;
+            color: var(--text);
+        }
+
+        .auth-header p {
+            margin: 0;
+            color: var(--muted, #888);
+            font-size: 0.9rem;
+            line-height: 1.5;
+        }
+
+        .error {
+            padding: 12px 14px;
+            margin-bottom: 20px;
+            border: 1px solid var(--error-border);
+            border-radius: 8px;
+            background: var(--error-bg);
+            color: var(--error-text);
+            font-size: 0.9rem;
+            line-height: 1.5;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        .input-wrapper {
+            position: relative;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 13px 14px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--bg);
+            color: var(--text);
+            font-family: inherit;
+            font-size: 0.95rem;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(255, 107, 53, 0.15);
+        }
+
+        .password-input {
+            padding-right: 75px !important;
+        }
+
+        .password-toggle {
+            position: absolute;
+            top: 50%;
+            right: 12px;
+            transform: translateY(-50%);
+            border: none;
+            background: transparent;
+            color: var(--link);
+            font-family: inherit;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .password-toggle:hover {
+            color: var(--accent);
+        }
+
+        .submit-btn {
+            width: 100%;
+            padding: 14px;
+            margin-top: 8px;
+            border: none;
+            border-radius: 8px;
+            background: var(--accent);
+            color: white;
+            font-family: inherit;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
+        }
+
+        .submit-btn:hover {
+            background: var(--accent-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255, 107, 53, 0.2);
+        }
+
+        .submit-btn:active {
+            transform: translateY(0);
+        }
+
+        .auth-footer {
+            margin-top: 24px;
+            text-align: center;
+            font-size: 0.9rem;
+            color: var(--muted, #888);
+        }
+
+        .auth-footer a {
+            color: var(--accent);
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+        .auth-footer a:hover {
+            text-decoration: underline;
+        }
+
+        .security-note {
+            margin-top: 22px;
+            text-align: center;
+            font-size: 0.78rem;
+            color: var(--muted, #888);
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(12px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @media (max-width: 480px) {
+            body {
+                padding: 18px;
+            }
+
+            .auth-card {
+                padding: 26px 22px;
+            }
+
+            .brand h1 {
+                font-size: 1.7rem;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after {
+                animation-duration: 0.01ms !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+    </style>
 </head>
+
 <body>
-  <div class="login-card">
-    <h2>🔥 HN-Sage</h2>
-    {% if error %}
-      <div class="error">{{ error }}</div>
-    {% endif %}
-    <form action="/login" method="post">
-      <div class="form-group">
-        <label for="username">Username</label>
-        <input type="text" id="username" name="username" required>
-      </div>
-      <div class="form-group">
-        <label for="password">Password</label>
-        <input type="password" id="password" name="password" required>
-      </div>
-      <div class="form-group">
-        <button type="submit">Sign In</button>
-      </div>
-    </form>
-    <div class="hint">Hint: use <strong>admin</strong> / <strong>password123</strong></div>
-  </div>
+
+    <main class="auth-wrapper">
+
+        <!-- Branding -->
+        <header class="brand">
+            <div class="brand-icon" aria-hidden="true">🔥</div>
+
+            <h1>HN<span>-Sage</span></h1>
+
+            <p>Your intelligent Hacker News companion.</p>
+        </header>
+
+        <!-- Authentication Card -->
+        <section class="auth-card">
+
+            <div class="auth-header">
+                <h2>
+                    {% if is_register %}
+                        Create your account
+                    {% else %}
+                        Welcome back
+                    {% endif %}
+                </h2>
+
+                <p>
+                    {% if is_register %}
+                        Join HN-Sage and explore smarter ways to follow tech news.
+                    {% else %}
+                        Sign in to continue exploring the latest in technology.
+                    {% endif %}
+                </p>
+            </div>
+
+            <!-- Error Message -->
+            {% if error %}
+                <div class="error" role="alert">
+                    {{ error }}
+                </div>
+            {% endif %}
+
+            <!-- Authentication Form -->
+            <form
+                action="{% if is_register %}/register{% else %}/login{% endif %}"
+                method="post"
+            >
+
+                <div class="form-group">
+                    <label for="username">Username</label>
+
+                    <input
+                        type="text"
+                        id="username"
+                        name="username"
+                        placeholder="Enter your username"
+                        autocomplete="username"
+                        minlength="3"
+                        maxlength="30"
+                        required
+                        autofocus
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Password</label>
+
+                    <div class="input-wrapper">
+                        <input
+                            type="password"
+                            id="password"
+                            name="password"
+                            class="password-input"
+                            placeholder="Enter your password"
+                            autocomplete="{% if is_register %}new-password{% else %}current-password{% endif %}"
+                            required
+                        >
+
+                        <button
+                            type="button"
+                            class="password-toggle"
+                            id="passwordToggle"
+                            aria-controls="password"
+                            aria-pressed="false"
+                        >
+                            Show
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit" class="submit-btn">
+                    {% if is_register %}
+                        Create Account →
+                    {% else %}
+                        Sign In →
+                    {% endif %}
+                </button>
+
+            </form>
+
+            <!-- Login / Register Toggle -->
+            <div class="auth-footer">
+                {% if is_register %}
+                    Already have an account?
+                    <a href="/login">Sign in</a>
+                {% else %}
+                    Don't have an account?
+                    <a href="/register">Create one</a>
+                {% endif %}
+            </div>
+
+        </section>
+
+        <footer class="security-note">
+            🔒 Your account is protected by HN-Sage authentication.
+        </footer>
+
+    </main>
+
+    <script>
+        const passwordInput = document.getElementById("password");
+        const passwordToggle = document.getElementById("passwordToggle");
+
+        passwordToggle.addEventListener("click", () => {
+            const isPassword = passwordInput.type === "password";
+
+            passwordInput.type = isPassword ? "text" : "password";
+            passwordToggle.textContent = isPassword ? "Hide" : "Show";
+            passwordToggle.setAttribute("aria-pressed", String(isPassword));
+        });
+    </script>
+
 </body>
 </html>

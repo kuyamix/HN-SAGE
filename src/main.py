@@ -1,12 +1,14 @@
 # src/main.py
 import logging
 import asyncio
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
+from passlib.context import CryptContext
 
 from src.config import DB_PATH, INDEX_PATH
 from src.db import migrate, get_db
@@ -17,6 +19,8 @@ from src.api.auth import require_login
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("main")
+
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 async def auto_ingest_loop():
     """Background task to fetch new stories every hour."""
@@ -45,6 +49,21 @@ async def auto_ingest_loop():
 async def lifespan(app: FastAPI):
     log.info("Ensuring schema...")
     migrate()
+    
+    # Seed default admin user if table is empty
+    with get_db() as conn:
+        try:
+            user_count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+            if user_count == 0:
+                hashed_pw = pwd_context.hash("admin123")
+                conn.execute(
+                    "INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)",
+                    ("admin", hashed_pw, int(time.time()))
+                )
+                conn.commit()
+                log.info("Seeded default admin user (admin / admin123)")
+        except Exception as e:
+            log.warning(f"Could not seed users: {e}")
     
     with get_db() as conn:
         story_count = conn.execute("SELECT COUNT(*) FROM stories").fetchone()[0]
