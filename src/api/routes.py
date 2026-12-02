@@ -28,26 +28,21 @@ def health():
 def get_stories(limit: int = 50):
     """Fetch a balanced mix of stories from all sources (HN + Lobsters)."""
     with get_db() as conn:
-        # Calculate roughly how many stories to grab per source
         half_limit = limit // 2
         
-        # 1. Get recent HN stories
         hn_rows = conn.execute(
             "SELECT * FROM stories WHERE source_id = 'hn' ORDER BY time DESC LIMIT ?", 
             (half_limit,)
         ).fetchall()
         
-        # 2. Get recent Lobsters stories
         lobsters_rows = conn.execute(
             "SELECT * FROM stories WHERE source_id = 'lobsters' ORDER BY time DESC LIMIT ?", 
             (half_limit,)
         ).fetchall()
         
-        # 3. Combine and sort by actual timestamp
         all_rows = list(hn_rows) + list(lobsters_rows)
         all_rows.sort(key=lambda r: r["time"] or 0, reverse=True)
         
-        # 4. Format for the frontend
         stories = []
         for r in all_rows:
             stories.append({
@@ -74,10 +69,10 @@ def ask_stream(q: str, k: int = Query(8, ge=1, le=30)):
     return StreamingResponse(llm.stream_llm_response(q, hits), media_type="application/x-ndjson")
 
 @router.get("/analytics")
-def analytics():
-    """Analytics endpoint querying the Data Warehouse."""
+def analytics(limit: int = 15, source: str = None):
+    """Analytics endpoint querying the Data Warehouse with dynamic filtering."""
     with get_db() as conn:
-        # 1. Stories by Source
+        # 1. Stories by Source (Always show total distribution)
         source_counts = conn.execute("""
             SELECT ds.source_name, COUNT(*) as count
             FROM dw_fact_stories f
@@ -85,7 +80,7 @@ def analytics():
             GROUP BY ds.source_name
         """).fetchall()
 
-        # 2. Top Authors by Total Score
+        # 2. Top Authors
         top_authors = conn.execute("""
             SELECT da.username, SUM(f.score) as total_score, COUNT(*) as stories
             FROM dw_fact_stories f
@@ -95,7 +90,28 @@ def analytics():
             LIMIT 5
         """).fetchall()
 
+        # 3. Data Explorer (With dynamic filtering)
+        fact_query = """
+            SELECT f.story_id, f.title, f.score, f.num_comments, 
+                   da.username, ds.source_name, dt.year, dt.month, dt.day
+            FROM dw_fact_stories f
+            JOIN dw_dim_author da ON f.author_key = da.author_key
+            JOIN dw_dim_source ds ON f.source_key = ds.source_key
+            JOIN dw_dim_time dt ON f.time_key = dt.time_key
+        """
+        params = []
+        
+        if source:
+            fact_query += " WHERE ds.source_name = ?"
+            params.append(source)
+            
+        fact_query += " ORDER BY dt.year DESC, dt.month DESC, dt.day DESC, f.score DESC LIMIT ?"
+        params.append(limit)
+        
+        recent_facts = conn.execute(fact_query, params).fetchall()
+
     return {
         "sources": [dict(r) for r in source_counts],
-        "top_authors": [dict(r) for r in top_authors]
+        "top_authors": [dict(r) for r in top_authors],
+        "recent_facts": [dict(r) for r in recent_facts]
     }

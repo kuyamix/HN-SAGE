@@ -269,17 +269,28 @@ async function runSemantic(q) {
   } catch (err) { renderError(err.message); }
 }
 
+// ---------- Analytics Mode ----------
+let analyticsLimit = 15;
+let analyticsSource = "";
+
 async function loadAnalytics() {
   renderLoading("Loading Analytics...");
+  
   try {
-    const res = await fetch(`${LOCAL_API}/analytics`);
+    const url = new URL(`${window.location.origin}/analytics`);
+    url.searchParams.append("limit", analyticsLimit);
+    if (analyticsSource) url.searchParams.append("source", analyticsSource);
+
+    const res = await fetch(url.toString());
     if (!res.ok) throw new Error(`Server returned ${res.status}`);
     const data = await res.json();
     
     listContainer.innerHTML = `
       <div style="padding: 20px;">
         <h2 style="margin-bottom: 20px;">📊 Data Warehouse Insights</h2>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+        
+        <!-- Charts -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 30px;">
           <div style="background: var(--card-bg); padding: 15px; border-radius: 8px; border: 1px solid var(--border);">
             <h3 style="font-size: 1rem; margin-bottom: 15px;">Stories by Source</h3>
             <canvas id="sourceChart"></canvas>
@@ -289,26 +300,94 @@ async function loadAnalytics() {
             <canvas id="authorChart"></canvas>
           </div>
         </div>
+
+        <!-- Data Explorer -->
+        <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 15px;">
+          <h3>🗄️ Data Explorer (Star Schema)</h3>
+          
+          <!-- Controls -->
+          <div style="display: flex; gap: 10px;">
+            <select id="analytics-source-filter" style="padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+              <option value="" ${analyticsSource === "" ? "selected" : ""}>All Sources</option>
+              <option value="hn" ${analyticsSource === "hn" ? "selected" : ""}>Hacker News</option>
+              <option value="lobsters" ${analyticsSource === "lobsters" ? "selected" : ""}>Lobsters</option>
+            </select>
+            
+            <select id="analytics-limit" style="padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+              <option value="10" ${analyticsLimit === 10 ? "selected" : ""}>Show 10</option>
+              <option value="15" ${analyticsLimit === 15 ? "selected" : ""}>Show 15</option>
+              <option value="30" ${analyticsLimit === 30 ? "selected" : ""}>Show 30</option>
+              <option value="50" ${analyticsLimit === 50 ? "selected" : ""}>Show 50</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="overflow-x: auto; background: var(--card-bg); border-radius: 8px; border: 1px solid var(--border);">
+          <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.85rem;">
+            <thead>
+              <tr style="background: var(--bg); border-bottom: 1px solid var(--border);">
+                <th style="padding: 12px;">Date</th>
+                <th style="padding: 12px;">Source</th>
+                <th style="padding: 12px;">Title</th>
+                <th style="padding: 12px;">Author</th>
+                <th style="padding: 12px; text-align: right;">Score</th>
+                <th style="padding: 12px; text-align: right;">Comments</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${data.recent_facts.length === 0 ? '<tr><td colspan="6" style="text-align:center; padding: 20px;">No data found.</td></tr>' : ''}
+              ${data.recent_facts.map(f => `
+                <tr style="border-bottom: 1px solid var(--border);">
+                  <td style="padding: 10px; color: var(--muted);">${f.year}-${String(f.month).padStart(2, '0')}-${String(f.day).padStart(2, '0')}</td>
+                  <td style="padding: 10px;">
+                    <span class="source-badge ${f.source_name}">${f.source_name.toUpperCase()}</span>
+                  </td>
+                  <td style="padding: 10px; font-weight: 500;">${f.title}</td>
+                  <td style="padding: 10px; color: var(--muted);">${f.username}</td>
+                  <td style="padding: 10px; text-align: right; font-weight: bold; color: var(--accent);">${f.score}</td>
+                  <td style="padding: 10px; text-align: right; color: var(--muted);">${f.num_comments}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
       </div>
     `;
 
-    new Chart(document.getElementById('sourceChart'), {
-      type: 'doughnut',
-      data: {
-        labels: data.sources.map(s => s.source_name.toUpperCase()),
-        datasets: [{ data: data.sources.map(s => s.count), backgroundColor: ['#ff6600', '#d33636', '#3b82f6'] }]
-      }
+    // Wire up the controls to reload the table without reloading the charts
+    document.getElementById("analytics-source-filter").addEventListener("change", (e) => {
+      analyticsSource = e.target.value;
+      loadAnalytics();
+    });
+    
+    document.getElementById("analytics-limit").addEventListener("change", (e) => {
+      analyticsLimit = parseInt(e.target.value);
+      loadAnalytics();
     });
 
-    new Chart(document.getElementById('authorChart'), {
-      type: 'bar',
-      data: {
-        labels: data.top_authors.map(a => a.username),
-        datasets: [{ label: 'Total Score', data: data.top_authors.map(a => a.total_score), backgroundColor: '#3b82f6' }]
-      },
-      options: { indexAxis: 'y' }
-    });
-  } catch (err) { renderError(err.message); }
+    // Render Charts (only if they don't exist yet to prevent memory leaks)
+    if (!window.sourceChartInstance) {
+      window.sourceChartInstance = new Chart(document.getElementById('sourceChart'), {
+        type: 'doughnut',
+        data: {
+          labels: data.sources.map(s => s.source_name.toUpperCase()),
+          datasets: [{ data: data.sources.map(s => s.count), backgroundColor: ['#ff6600', '#d33636'] }]
+        }
+      });
+      
+      window.authorChartInstance = new Chart(document.getElementById('authorChart'), {
+        type: 'bar',
+        data: {
+          labels: data.top_authors.map(a => a.username),
+          datasets: [{ label: 'Total Score', data: data.top_authors.map(a => a.total_score), backgroundColor: '#3b82f6' }]
+        },
+        options: { indexAxis: 'y' }
+      });
+    }
+
+  } catch (err) {
+    renderError(err.message);
+  }
 }
 
 function setMode(mode) {
@@ -341,7 +420,6 @@ function setMode(mode) {
   }
 }
 
-// --- NEW: loadStories fetches from our multi-source DB endpoint ---
 async function loadStories(feed) {
   if (currentMode === "analytics") setMode("keyword");
   currentFeed.name = feed;
@@ -355,7 +433,6 @@ async function loadStories(feed) {
     
     let stories = await res.json();
     
-    // Local filtering for the tabs
     if (feed === "beststories") {
       stories.sort((a, b) => (b.score || 0) - (a.score || 0));
     } else if (feed === "askstories") {
