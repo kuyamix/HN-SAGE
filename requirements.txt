@@ -1,12 +1,27 @@
+# --- Web framework & server ---
 fastapi
-uvicorn
-requests
-sentence-transformers
-faiss-cpu
-numpy
-httpx
-pytest
+uvicorn[standard]
 gunicorn
+python-multipart
+jinja2
+
+# --- Security / authentication ---
 passlib[bcrypt]
 itsdangerous
-python-multipart
+
+# --- Data & retrieval ---
+requests
+httpx
+numpy
+sentence-transformers
+faiss-cpu
+
+# --- Ingestion & scraping ---
+beautifulsoup4
+pypdf
+
+# --- Testing ---
+pytest
+
+# --- Configuration ---
+python-dotenv

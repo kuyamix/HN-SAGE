@@ -1,9 +1,10 @@
 "use strict";
 
-const LOCAL_API = ""; 
+const LOCAL_API = "";
 let loadedStories = [];
-let currentMode = "keyword"; 
-let currentSourceFilter = ""; 
+let currentMode = "keyword";
+let currentSourceFilter = "";
+let isLiveMode = false;
 const FEED_LABELS = { topstories: "Top", newstories: "New", beststories: "Best", askstories: "Ask", showstories: "Show" };
 const currentFeed = { name: "topstories" };
 const visited = new Set(JSON.parse(localStorage.getItem("hn_visited") || "[]"));
@@ -13,6 +14,8 @@ const updatedEl     = document.getElementById("updated");
 const statusEl      = document.getElementById("backend-status");
 const searchInput   = document.getElementById("search");
 const searchContainer = document.getElementById("search-container");
+const summarizeContainer = document.getElementById("summarize-container");
+const summarizeUrlInput = document.getElementById("summarize-url");
 const feedButtons   = document.querySelectorAll(".toolbar button[data-feed]");
 const sourceFilterButtons = document.querySelectorAll("#source-filters button");
 const reloadBtn     = document.getElementById("reload");
@@ -22,6 +25,7 @@ const btnSemantic   = document.getElementById("mode-semantic");
 const btnAsk        = document.getElementById("mode-ask");
 const btnAnalytics  = document.getElementById("mode-analytics");
 const shortcutsEl   = document.getElementById("shortcuts");
+const toggleLiveBtn = document.getElementById("toggle-live");
 
 // ---------- Helpers ----------
 function el(tag, attrs = {}, text = "") {
@@ -94,8 +98,8 @@ function renderSkeleton() {
   listContainer.innerHTML = "";
   for (let i = 0; i < 5; i++) {
     const row = el("div", { class: "story" });
-    const title = el("div", { class: "skeleton", style: `width: ${50 + Math.random() * 40}%` });
-    const meta = el("div", { class: "skeleton", style: "width: 35%; margin-top: 10px;" });
+    const title = el("div", { style: `width: ${50 + Math.random() * 40}%; height: 20px; background: var(--border); border-radius: 4px; margin-bottom: 10px;` });
+    const meta = el("div", { style: "width: 35%; height: 14px; background: var(--border); border-radius: 4px;" });
     row.appendChild(title); row.appendChild(meta);
     listContainer.appendChild(row);
   }
@@ -129,12 +133,12 @@ function renderStory(story, rank) {
   }
 
   if (story.source) {
-    const sourceNames = { hn: "📰 HN", lobsters: "🦞 Lobsters" };
+    const sourceNames = { hn: "Hacker News", lobsters: "Lobsters" };
     const badge = el("span", { class: `source-badge ${story.source}` }, sourceNames[story.source] || story.source);
     titleRow.appendChild(badge);
   }
 
-  const url = story.url || `https://news.ycombinator.com/item?id=${story.id}`;
+  const url = story.url || `https://news.ycombinator.com/item?id=${story.id.split(':')[1]}`;
   const titleLink = el("a", { class: "title", href: url, target: "_blank" }, story.title);
   titleLink.addEventListener("click", () => markVisited(story.id));
   titleRow.appendChild(titleLink);
@@ -146,9 +150,9 @@ function renderStory(story, rank) {
   wrap.appendChild(titleRow);
 
   const meta = el("div", { class: "meta" });
-  if (story.score !== undefined) meta.appendChild(el("span", { class: "score" }, plural(story.score || 0, "point")));
+  if (story.score !== undefined) meta.appendChild(el("span", { class: "score" }, plural(story.score || 0, "points")));
   meta.appendChild(el("span", {}, `by ${story.by || "unknown"}`));
-  if (story.descendants) meta.appendChild(el("span", {}, plural(story.descendants, "comment")));
+  if (story.descendants) meta.appendChild(el("span", {}, plural(story.descendants, "comments")));
   if (story.time) meta.appendChild(el("span", {}, timeAgo(story.time)));
   wrap.appendChild(meta);
 
@@ -162,7 +166,7 @@ function renderStory(story, rank) {
   if (story.comments && story.comments.length > 0) {
     const c = story.comments[0];
     const snip = el("div", { class: "snippet" });
-    snip.appendChild(el("span", { class: "label" }, `💬 ${c.by || 'anon'}: `));
+    snip.appendChild(el("span", { class: "label" }, `Top comment by ${c.by || 'anon'}: `));
     snip.appendChild(document.createTextNode(c.text.slice(0, 200) + (c.text.length > 200 ? "…" : "")));
     wrap.appendChild(snip);
   }
@@ -171,30 +175,37 @@ function renderStory(story, rank) {
 }
 
 function renderStories(stories, opts = {}) {
-  const filtered = currentSourceFilter 
+  const filtered = currentSourceFilter
     ? stories.filter(s => (s.source || "hn") === currentSourceFilter)
     : stories;
 
   listContainer.innerHTML = "";
-  
+
   if (!filtered.length && !opts.silentEmpty) {
     listContainer.appendChild(el("div", { style: "padding:40px;text-align:center;color:var(--muted)" }, "No stories match the current source filter."));
     return;
   }
-  
+
   const frag = document.createDocumentFragment();
   filtered.forEach((story, i) => frag.appendChild(renderStory(story, i + 1)));
   listContainer.appendChild(frag);
-  updatedEl.textContent = `Updated ${new Date().toLocaleTimeString()} · ${FEED_LABELS[currentFeed.name] || currentFeed.name}`;
+
+  if (isLiveMode) {
+    updatedEl.textContent = "Live Feed Active";
+    updatedEl.style.color = "var(--accent)";
+  } else {
+    updatedEl.textContent = `Updated ${new Date().toLocaleTimeString()} · ${FEED_LABELS[currentFeed.name] || currentFeed.name}`;
+    updatedEl.style.color = "";
+  }
 }
 
 async function runAskStreaming(query) {
-  renderLoading("Thinking locally…");
+  renderLoading("Thinking…");
   const answerBox = el("div", { class: "ai-answer" });
   const answerBody = el("div", { style: "white-space: pre-wrap;" });
   const cursor = el("span", { class: "cursor" });
   answerBody.appendChild(cursor);
-  answerBox.appendChild(el("strong", {}, "🤖 AI Answer"));
+  answerBox.appendChild(el("strong", {}, "AI Assistant"));
   answerBox.appendChild(answerBody);
 
   listContainer.innerHTML = "";
@@ -236,10 +247,11 @@ async function runAskStreaming(query) {
   }
 
   if (sources.length) {
-    listContainer.appendChild(el("h3", { style: "font-size:0.95rem;margin:16px 0 8px;color:var(--muted)" }, `Sources (${sources.length}):`));
+    listContainer.appendChild(el("h3", { style: "font-size:0.95rem;margin:24px 0 12px;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;" }, `Sources`));
     sources.forEach((s, i) => listContainer.appendChild(renderStory(s, i + 1)));
   }
-  updatedEl.textContent = `AI generated at ${new Date().toLocaleTimeString()}`;
+  updatedEl.textContent = `Generated at ${new Date().toLocaleTimeString()}`;
+  updatedEl.style.color = "";
 }
 
 function applyFilter() {
@@ -266,16 +278,19 @@ async function runSemantic(q) {
     }
     renderStories(hits);
     updatedEl.textContent = `Semantic search · ${hits.length} results`;
+    updatedEl.style.color = "";
   } catch (err) { renderError(err.message); }
 }
 
 // ---------- Analytics Mode ----------
 let analyticsLimit = 15;
 let analyticsSource = "";
+let sourceChartInstance = null;
+let authorChartInstance = null;
 
 async function loadAnalytics() {
   renderLoading("Loading Analytics...");
-  
+
   try {
     const url = new URL(`${window.location.origin}/analytics`);
     url.searchParams.append("limit", analyticsLimit);
@@ -284,36 +299,33 @@ async function loadAnalytics() {
     const res = await fetch(url.toString());
     if (!res.ok) throw new Error(`Server returned ${res.status}`);
     const data = await res.json();
-    
+
     listContainer.innerHTML = `
-      <div style="padding: 20px;">
-        <h2 style="margin-bottom: 20px;">📊 Data Warehouse Insights</h2>
-        
-        <!-- Charts -->
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 30px;">
-          <div style="background: var(--card-bg); padding: 15px; border-radius: 8px; border: 1px solid var(--border);">
-            <h3 style="font-size: 1rem; margin-bottom: 15px;">Stories by Source</h3>
+      <div style="padding: 24px;">
+        <h2 style="margin-bottom: 24px; font-size: 1.1rem; letter-spacing: -0.02em;">Data Warehouse Insights</h2>
+
+        <div class="dashboard-grid">
+          <div class="chart-card">
+            <h3>Stories by Source</h3>
             <canvas id="sourceChart"></canvas>
           </div>
-          <div style="background: var(--card-bg); padding: 15px; border-radius: 8px; border: 1px solid var(--border);">
-            <h3 style="font-size: 1rem; margin-bottom: 15px;">Top Authors by Score</h3>
+          <div class="chart-card">
+            <h3>Top Authors by Score</h3>
             <canvas id="authorChart"></canvas>
           </div>
         </div>
 
-        <!-- Data Explorer -->
-        <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 15px;">
-          <h3>🗄️ Data Explorer (Star Schema)</h3>
-          
-          <!-- Controls -->
-          <div style="display: flex; gap: 10px;">
-            <select id="analytics-source-filter" style="padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+        <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 16px;">
+          <h3 style="font-size: 0.9rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin: 0;">Data Explorer</h3>
+
+          <div style="display: flex; gap: 8px;">
+            <select id="analytics-source-filter" class="btn-secondary" style="padding: 6px 12px; font-size: 0.8rem;">
               <option value="" ${analyticsSource === "" ? "selected" : ""}>All Sources</option>
               <option value="hn" ${analyticsSource === "hn" ? "selected" : ""}>Hacker News</option>
               <option value="lobsters" ${analyticsSource === "lobsters" ? "selected" : ""}>Lobsters</option>
             </select>
-            
-            <select id="analytics-limit" style="padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+
+            <select id="analytics-limit" class="btn-secondary" style="padding: 6px 12px; font-size: 0.8rem;">
               <option value="10" ${analyticsLimit === 10 ? "selected" : ""}>Show 10</option>
               <option value="15" ${analyticsLimit === 15 ? "selected" : ""}>Show 15</option>
               <option value="30" ${analyticsLimit === 30 ? "selected" : ""}>Show 30</option>
@@ -322,30 +334,28 @@ async function loadAnalytics() {
           </div>
         </div>
 
-        <div style="overflow-x: auto; background: var(--card-bg); border-radius: 8px; border: 1px solid var(--border);">
-          <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.85rem;">
+        <div class="table-container">
+          <table>
             <thead>
-              <tr style="background: var(--bg); border-bottom: 1px solid var(--border);">
-                <th style="padding: 12px;">Date</th>
-                <th style="padding: 12px;">Source</th>
-                <th style="padding: 12px;">Title</th>
-                <th style="padding: 12px;">Author</th>
-                <th style="padding: 12px; text-align: right;">Score</th>
-                <th style="padding: 12px; text-align: right;">Comments</th>
+              <tr>
+                <th>Date</th>
+                <th>Source</th>
+                <th>Title</th>
+                <th>Author</th>
+                <th style="text-align: right;">Score</th>
+                <th style="text-align: right;">Comments</th>
               </tr>
             </thead>
             <tbody>
-              ${data.recent_facts.length === 0 ? '<tr><td colspan="6" style="text-align:center; padding: 20px;">No data found.</td></tr>' : ''}
+              ${data.recent_facts.length === 0 ? '<tr><td colspan="6" style="text-align:center; padding: 24px; color: var(--muted);">No data found.</td></tr>' : ''}
               ${data.recent_facts.map(f => `
-                <tr style="border-bottom: 1px solid var(--border);">
-                  <td style="padding: 10px; color: var(--muted);">${f.year}-${String(f.month).padStart(2, '0')}-${String(f.day).padStart(2, '0')}</td>
-                  <td style="padding: 10px;">
-                    <span class="source-badge ${f.source_name}">${f.source_name.toUpperCase()}</span>
-                  </td>
-                  <td style="padding: 10px; font-weight: 500;">${f.title}</td>
-                  <td style="padding: 10px; color: var(--muted);">${f.username}</td>
-                  <td style="padding: 10px; text-align: right; font-weight: bold; color: var(--accent);">${f.score}</td>
-                  <td style="padding: 10px; text-align: right; color: var(--muted);">${f.num_comments}</td>
+                <tr>
+                  <td style="color: var(--muted);">${f.year}-${String(f.month).padStart(2, '0')}-${String(f.day).padStart(2, '0')}</td>
+                  <td><span class="source-badge ${f.source_name}">${f.source_name === 'hn' ? 'HN' : 'Lobsters'}</span></td>
+                  <td style="font-weight: 500;">${f.title}</td>
+                  <td style="color: var(--muted);">${f.username}</td>
+                  <td style="text-align: right; font-weight: 600; color: var(--accent);">${f.score}</td>
+                  <td style="text-align: right; color: var(--muted);">${f.num_comments}</td>
                 </tr>
               `).join('')}
             </tbody>
@@ -354,46 +364,50 @@ async function loadAnalytics() {
       </div>
     `;
 
-    // Wire up the controls to reload the table without reloading the charts
     document.getElementById("analytics-source-filter").addEventListener("change", (e) => {
       analyticsSource = e.target.value;
       loadAnalytics();
     });
-    
     document.getElementById("analytics-limit").addEventListener("change", (e) => {
       analyticsLimit = parseInt(e.target.value);
       loadAnalytics();
     });
 
-    // Render Charts (only if they don't exist yet to prevent memory leaks)
-    if (!window.sourceChartInstance) {
-      window.sourceChartInstance = new Chart(document.getElementById('sourceChart'), {
-        type: 'doughnut',
-        data: {
-          labels: data.sources.map(s => s.source_name.toUpperCase()),
-          datasets: [{ data: data.sources.map(s => s.count), backgroundColor: ['#ff6600', '#d33636'] }]
-        }
-      });
-      
-      window.authorChartInstance = new Chart(document.getElementById('authorChart'), {
-        type: 'bar',
-        data: {
-          labels: data.top_authors.map(a => a.username),
-          datasets: [{ label: 'Total Score', data: data.top_authors.map(a => a.total_score), backgroundColor: '#3b82f6' }]
-        },
-        options: { indexAxis: 'y' }
-      });
-    }
+    if (sourceChartInstance) sourceChartInstance.destroy();
+    if (authorChartInstance) authorChartInstance.destroy();
 
-  } catch (err) {
-    renderError(err.message);
-  }
+    Chart.defaults.color = getComputedStyle(document.body).getPropertyValue('--muted').trim();
+    Chart.defaults.font.family = "'Inter', sans-serif";
+
+    sourceChartInstance = new Chart(document.getElementById('sourceChart'), {
+      type: 'doughnut',
+      data: {
+        labels: data.sources.map(s => s.source_name === 'hn' ? 'Hacker News' : 'Lobsters'),
+        datasets: [{
+          data: data.sources.map(s => s.count),
+          backgroundColor: ['#ff6600', '#d33636'],
+          borderWidth: 0
+        }]
+      },
+      options: { cutout: '70%', plugins: { legend: { position: 'bottom' } } }
+    });
+
+    authorChartInstance = new Chart(document.getElementById('authorChart'), {
+      type: 'bar',
+      data: {
+        labels: data.top_authors.map(a => a.username),
+        datasets: [{ label: 'Total Score', data: data.top_authors.map(a => a.total_score), backgroundColor: '#3b82f6', borderRadius: 4 }]
+      },
+      options: { indexAxis: 'y', plugins: { legend: { display: false } } }
+    });
+
+  } catch (err) { renderError(err.message); }
 }
 
 function setMode(mode) {
   currentMode = mode;
   syncURL();
-  
+
   btnKeyword.setAttribute("aria-pressed", mode === "keyword" ? "true" : "false");
   btnSemantic.setAttribute("aria-pressed", mode === "semantic" ? "true" : "false");
   btnAsk.setAttribute("aria-pressed", mode === "ask" ? "true" : "false");
@@ -401,20 +415,28 @@ function setMode(mode) {
 
   if (mode === "analytics") {
     searchContainer.style.display = "none";
+    summarizeContainer.style.display = "none";
     loadAnalytics();
+  } else if (mode === "ask") {
+    searchContainer.style.display = "flex";
+    summarizeContainer.style.display = "flex";
+    searchInput.placeholder = "Ask a question about the ingested stories…";
+    listContainer.innerHTML = "";
+    listContainer.appendChild(el("div", { style: "padding:40px;text-align:center;color:var(--muted)" }, "Ask a question above, or paste an article URL to summarize it."));
+    searchInput.focus();
   } else {
     searchContainer.style.display = "flex";
+    summarizeContainer.style.display = "none";
+
     if (mode === "keyword") {
       searchInput.placeholder = "Filter loaded stories by title or author…";
-      renderStories(loadedStories, { silentEmpty: true });
+      if (loadedStories.length > 0) {
+        renderStories(loadedStories, { silentEmpty: true });
+      }
     } else if (mode === "semantic") {
       searchInput.placeholder = "Search by meaning…";
       listContainer.innerHTML = "";
       listContainer.appendChild(el("div", { style: "padding:40px;text-align:center;color:var(--muted)" }, "Type a query and press Enter to search."));
-    } else {
-      searchInput.placeholder = "Ask a question…";
-      listContainer.innerHTML = "";
-      listContainer.appendChild(el("div", { style: "padding:40px;text-align:center;color:var(--muted)" }, "Type a question and press Enter."));
     }
     searchInput.focus();
   }
@@ -422,27 +444,34 @@ function setMode(mode) {
 
 async function loadStories(feed) {
   if (currentMode === "analytics") setMode("keyword");
+
   currentFeed.name = feed;
   syncURL();
   feedButtons.forEach(b => b.setAttribute("aria-pressed", b.dataset.feed === feed ? "true" : "false"));
   renderSkeleton();
 
   try {
-    const res = await fetch(`${LOCAL_API}/stories?limit=50`);
+    const endpoint = isLiveMode
+      ? `${LOCAL_API}/live`
+      : `${LOCAL_API}/stories?limit=50`;
+
+    const res = await fetch(endpoint);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    
+
     let stories = await res.json();
-    
-    if (feed === "beststories") {
-      stories.sort((a, b) => (b.score || 0) - (a.score || 0));
-    } else if (feed === "askstories") {
-      stories = stories.filter(s => s.title.toLowerCase().startsWith("ask hn") || s.title.toLowerCase().startsWith("ask lobsters"));
-    } else if (feed === "showstories") {
-      stories = stories.filter(s => s.title.toLowerCase().startsWith("show hn") || s.title.toLowerCase().startsWith("show lobsters"));
+
+    if (!isLiveMode) {
+      if (feed === "beststories") {
+        stories.sort((a, b) => (b.score || 0) - (a.score || 0));
+      } else if (feed === "askstories") {
+        stories = stories.filter(s => s.title.toLowerCase().startsWith("ask hn") || s.title.toLowerCase().startsWith("ask lobsters"));
+      } else if (feed === "showstories") {
+        stories = stories.filter(s => s.title.toLowerCase().startsWith("show hn") || s.title.toLowerCase().startsWith("show lobsters"));
+      }
     }
 
     loadedStories = stories;
-    setMode(currentMode);
+    renderStories(loadedStories);
   } catch (err) {
     renderError(err.message);
   }
@@ -455,7 +484,7 @@ function runDigest() {
 }
 
 feedButtons.forEach(btn => btn.addEventListener("click", () => loadStories(btn.dataset.feed)));
-  
+
 sourceFilterButtons.forEach(btn => {
   btn.addEventListener("click", () => {
     currentSourceFilter = btn.dataset.source;
@@ -466,12 +495,93 @@ sourceFilterButtons.forEach(btn => {
   });
 });
 
+toggleLiveBtn.addEventListener("click", () => {
+  isLiveMode = !isLiveMode;
+  toggleLiveBtn.setAttribute("aria-pressed", isLiveMode ? "true" : "false");
+  loadStories("topstories");
+});
+
 reloadBtn.addEventListener("click", () => loadStories(currentFeed.name));
 digestBtn.addEventListener("click", runDigest);
 btnKeyword.addEventListener("click", () => setMode("keyword"));
 btnSemantic.addEventListener("click", () => setMode("semantic"));
 btnAsk.addEventListener("click", () => setMode("ask"));
 btnAnalytics.addEventListener("click", () => setMode("analytics"));
+
+// ---------- Summarize URL ----------
+async function runSummarize(url) {
+  if (!url) return;
+
+  // Show the spinner immediately — fetching + parsing can take a few seconds
+  renderLoading("Fetching and parsing document…");
+
+  try {
+    const res = await fetch(`${LOCAL_API}/summarize?url=${encodeURIComponent(url)}`);
+
+    if (!res.ok) {
+      // Surface the backend's error message (e.g. "Failed to parse PDF")
+      let detail = `Server returned ${res.status}`;
+      try {
+        const errJson = await res.json();
+        if (errJson.detail) detail = errJson.detail;
+      } catch { /* response wasn't JSON */ }
+      throw new Error(detail);
+    }
+
+    const answerBox = el("div", { class: "ai-answer" });
+    const answerBody = el("div", { style: "white-space: pre-wrap;" });
+    const cursor = el("span", { class: "cursor" });
+    answerBody.appendChild(cursor);
+    answerBox.appendChild(el("strong", {}, `Summary of: ${url}`));
+    answerBox.appendChild(answerBody);
+
+    listContainer.innerHTML = "";
+    listContainer.appendChild(answerBox);
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let fullText = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop();
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const evt = JSON.parse(line);
+        if (evt.type === "token") {
+          fullText += evt.data;
+          cursor.remove();
+          answerBody.textContent = fullText;
+          answerBody.appendChild(cursor);
+        } else if (evt.type === "error") {
+          throw new Error(evt.data);
+        }
+      }
+    }
+    cursor.remove();
+    answerBody.textContent = fullText || "(empty response)";
+    updatedEl.textContent = `Summarized at ${new Date().toLocaleTimeString()}`;
+    updatedEl.style.color = "";
+  } catch (err) {
+    renderError(err.message);
+  }
+}
+
+document.getElementById("btn-summarize").addEventListener("click", () => {
+  runSummarize(summarizeUrlInput.value.trim());
+});
+
+// Allow pressing Enter in the URL field
+summarizeUrlInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    runSummarize(summarizeUrlInput.value.trim());
+  }
+});
 
 let debounce;
 searchInput.addEventListener("input", () => {
@@ -513,7 +623,7 @@ document.addEventListener("keydown", e => {
   else if (["1","2","3","4","5"].includes(e.key)) { const feeds = ["topstories","newstories","beststories","askstories","showstories"]; loadStories(feeds[parseInt(e.key, 10) - 1]); }
 });
 
-// Init
+// ---------- Init ----------
 readURL();
 renderSkeleton();
 checkBackend();
