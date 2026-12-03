@@ -1,22 +1,24 @@
 # HN-Sage
 ### Multi-Source, Provider-Agnostic Retrieval-Augmented Generation System
 
-**A Local-First AI Knowledge Engine and Analytical Platform for Technology Discussions**
+**Turning Distributed Technology Discussions into Searchable, AI-Powered Knowledge**
 
-HN-Sage is a full-stack Retrieval-Augmented Generation (RAG) application that transforms discussions from **Hacker News** and **Lobsters** into a searchable, AI-powered knowledge base.
+HN-Sage is a full-stack Retrieval-Augmented Generation (RAG) application that transforms discussions from **Hacker News** and **Lobsters** into a centralized, searchable knowledge base.
 
-The system integrates heterogeneous data sources through a modular ingestion architecture, processes discussion content at the passage level, and combines semantic and keyword-based retrieval to find relevant information. Retrieved passages are supplied to a configurable Large Language Model (LLM), enabling users to ask natural-language questions and receive context-grounded answers with source citations.
+The system combines multi-source data integration, hybrid information retrieval, and Large Language Model (LLM) inference to provide context-aware answers supported by references to original discussions.
 
-Beyond AI-powered search, HN-Sage incorporates an operational database, a Star Schema data warehouse, an ETL pipeline, an interactive analytics dashboard, session-based authentication, and automated background ingestion.
+Unlike a basic AI chatbot that relies primarily on a model's pre-trained knowledge, HN-Sage retrieves relevant information from its indexed discussion database before generating a response.
 
-It supports local inference through **Ollama** and cloud inference through **DeepSeek** or other compatible API providers.
+The application also incorporates an operational database, a Star Schema data warehouse, an ETL pipeline, an interactive analytics dashboard, session-based authentication, and automated background processing.
+
+HN-Sage supports local inference through **Ollama** and cloud inference through **DeepSeek** and compatible API providers.
 
 ---
 
 ## Table of Contents
 
 1. [Project Overview](#1-project-overview)
-2. [Core Capabilities](#2-core-capabilities)
+2. [Core Features](#2-core-features)
 3. [System Architecture](#3-system-architecture)
 4. [Technical Implementation](#4-technical-implementation)
 5. [Database and Data Warehouse](#5-database-and-data-warehouse)
@@ -26,9 +28,9 @@ It supports local inference through **Ollama** and cloud inference through **Dee
 9. [Configuration](#9-configuration)
 10. [API Reference](#10-api-reference)
 11. [Testing](#11-testing)
-12. [Design Decisions](#12-design-decisions)
+12. [Architectural Design Decisions](#12-architectural-design-decisions)
 13. [Security and Privacy](#13-security-and-privacy)
-14. [Limitations and Future Improvements](#14-limitations-and-future-improvements)
+14. [Limitations and Future Development](#14-limitations-and-future-development)
 15. [Academic Project Context](#15-academic-project-context)
 
 ---
@@ -37,104 +39,87 @@ It supports local inference through **Ollama** and cloud inference through **Dee
 
 ### 1.1 Background
 
-Technology communities generate large amounts of valuable information through discussions, questions, technical explanations, and shared experiences.
+Online technology communities generate substantial amounts of technical knowledge through discussions, questions, troubleshooting experiences, and shared discoveries.
 
-Platforms such as Hacker News and Lobsters contain useful knowledge, but their discussions are distributed across different services. Finding specific information can require manually searching multiple platforms and navigating lengthy discussion threads.
+Platforms such as Hacker News and Lobsters contain valuable information, but their content is distributed across separate services. Finding relevant information often requires users to search multiple platforms and manually examine lengthy discussions.
 
-Conventional keyword search also has limitations. A user may describe a problem differently from how it was originally discussed, making relevant information difficult to discover.
+Traditional keyword-based search also has limitations. A user may describe a problem differently from how it was originally discussed, making relevant information difficult to discover.
 
-HN-Sage addresses these challenges by combining multi-source data integration, hybrid information retrieval, and generative AI.
+Meanwhile, general-purpose LLMs can produce inaccurate or unsupported responses when they lack access to relevant source material.
 
 ### 1.2 Proposed Solution
 
-HN-Sage provides a centralized platform that collects, indexes, searches, and analyzes technology discussions.
+HN-Sage addresses these challenges by combining multiple data sources, advanced retrieval techniques, and generative AI into one application.
 
-Its processing pipeline consists of five major stages:
+The system follows a structured pipeline:
 
 | Stage | Description |
 |---|---|
-| Data Ingestion | Retrieves discussions from Hacker News and Lobsters through source-specific adapters. |
-| Data Processing | Normalizes records, divides discussions into passages, and generates embeddings. |
-| Information Retrieval | Combines semantic vector search and keyword-based BM25 retrieval. |
-| AI Generation | Supplies retrieved passages to an LLM to generate context-aware responses. |
-| Data Analytics | Transfers operational records into a warehouse for analytical queries and visualizations. |
+| Data Integration | Collects discussions from Hacker News and Lobsters through source-specific adapters. |
+| Data Processing | Normalizes records, divides discussions into searchable chunks, and generates embeddings. |
+| Information Retrieval | Combines semantic vector search and keyword-based retrieval. |
+| AI Generation | Supplies retrieved context to a configurable LLM to generate answers. |
+| Data Analytics | Processes operational records through ETL into a Star Schema data warehouse. |
+| Presentation | Provides search, AI chat, discussion feeds, and analytical visualizations through a web interface. |
 
 ### 1.3 Project Objectives
 
 - Develop a centralized knowledge base for technology discussions.
-- Integrate multiple external data sources using the Adapter Pattern.
-- Implement hybrid information retrieval using FAISS and SQLite FTS5.
+- Integrate heterogeneous external data sources using the Adapter Pattern.
+- Implement hybrid retrieval using FAISS and SQLite FTS5.
 - Apply RAG to generate answers grounded in retrieved source material.
-- Support multiple LLM inference providers through a common interface.
+- Support multiple LLM providers through a configurable interface.
 - Design an operational database and analytical data warehouse.
-- Develop an interactive web application for search, AI chat, and analytics.
-- Implement authentication, automated testing, and background processing.
+- Implement an ETL pipeline and interactive analytics dashboard.
+- Develop a full-stack web application with authentication and API services.
+- Evaluate retrieval performance using a predefined golden dataset.
 
 ---
 
-## 2. Core Capabilities
+## 2. Core Features
 
 ### 2.1 Artificial Intelligence and Information Retrieval
 
-**Retrieval-Augmented Generation**
-
-Combines information retrieval with LLM generation. Instead of relying exclusively on the model's internal knowledge, HN-Sage retrieves relevant discussions and supplies them as context for answering user questions.
-
-**Hybrid Search**
-
-Combines two complementary retrieval methods:
-
-- Dense semantic retrieval using FAISS.
-- Sparse keyword retrieval using SQLite FTS5 and BM25.
-
-**Reciprocal Rank Fusion**
-
-Combines the rankings from semantic and keyword retrieval without directly comparing their differently scaled relevance scores.
-
-**Maximal Marginal Relevance**
-
-Diversifies retrieved passages to reduce repetitive or near-duplicate context.
-
-**Provider-Agnostic Inference**
-
-Supports local inference through Ollama and cloud inference through OpenAI-compatible API providers, including DeepSeek.
-
-**Streaming Generation**
-
-Progressively delivers generated answers through newline-delimited JSON (`application/x-ndjson`).
-
-**Source Citations**
-
-Provides references to retrieved discussions, allowing users to inspect the material used to support generated answers.
+| Feature | Description |
+|---|---|
+| Retrieval-Augmented Generation | Combines retrieved discussions with LLM generation to provide context-grounded responses. |
+| Hybrid Search | Combines dense vector retrieval and sparse keyword retrieval. |
+| Reciprocal Rank Fusion | Merges rankings from different retrieval methods into a unified result list. |
+| Maximal Marginal Relevance | Balances retrieval relevance and diversity to reduce redundant context. |
+| Provider Abstraction | Supports local Ollama inference and cloud-based compatible API providers. |
+| Streaming Generation | Progressively delivers AI responses using NDJSON. |
+| Source References | Provides links or references to the discussions used during answer generation. |
+| Article Summarization | Extracts content from HTML and PDF URLs for on-demand summarization. |
 
 ### 2.2 Data Engineering and Advanced Database Systems
 
-- **Multi-Source Integration:** Retrieves content from Hacker News and Lobsters.
-- **Adapter Pattern:** Converts different external API formats into a common document structure.
-- **Incremental Ingestion:** Uses content hashes to identify changed chunks and avoid unnecessary re-embedding.
-- **Operational Database:** Stores stories, comments, chunks, vectors, and user records in SQLite.
-- **Full-Text Indexing:** Uses SQLite FTS5 with synchronization triggers.
-- **Data Warehouse:** Organizes analytical records using a Star Schema.
-- **ETL Pipeline:** Extracts, transforms, and loads operational data into warehouse tables.
-- **Analytics Dashboard:** Presents source distribution and author-related visualizations using Chart.js.
-- **Data Explorer:** Provides filtered access to analytical records.
+- **Multi-Source Integration:** Retrieves discussion content from Hacker News and Lobsters.
+- **Adapter Pattern:** Normalizes source-specific records into a common internal structure.
+- **Passage-Level Processing:** Separates discussion content into searchable units.
+- **Incremental Ingestion:** Uses content hashing to identify changed records and avoid unnecessary re-embedding.
+- **Operational Database:** Stores application and discussion records using SQLite.
+- **Full-Text Search:** Uses SQLite FTS5 and synchronization triggers.
+- **Data Warehouse:** Organizes analytical information through a Star Schema.
+- **ETL Pipeline:** Extracts, transforms, and loads records into warehouse tables.
+- **Analytics Dashboard:** Visualizes warehouse information through Chart.js.
+- **Database Migrations:** Applies versioned SQL schema changes.
 
-### 2.3 Full-Stack Application and System Integration
+### 2.3 Full-Stack Development and System Integration
 
-- **Web Interface:** Provides authentication, discussion feeds, search, AI chat, and analytics.
-- **FastAPI Backend:** Coordinates application services and exposes API endpoints.
-- **Session Authentication:** Supports registration, login, logout, bcrypt password hashing, and signed HTTP-only cookies.
-- **Live Feed:** Retrieves current Hacker News stories through the backend.
-- **Article Summarization:** Extracts text from HTML and PDF URLs and generates streamed summaries.
-- **Background Processing:** Periodically refreshes discussion sources, executes ETL, and reloads the retrieval index.
-- **Database Migrations:** Applies versioned SQL schema changes during application startup.
-- **API Documentation:** Exposes interactive OpenAPI documentation through `/docs`.
+- **Web Application:** Provides authentication, discussion feeds, search, AI chat, and analytics.
+- **FastAPI Backend:** Handles application requests and coordinates backend services.
+- **Session Authentication:** Supports registration, login, and session verification.
+- **Password Security:** Uses bcrypt password hashing and signed HTTP-only cookies.
+- **Live Feed:** Retrieves recent Hacker News content through the backend.
+- **Background Processing:** Periodically refreshes discussion sources, updates the warehouse, and reloads the retrieval index.
+- **Unified Application Serving:** FastAPI serves both the frontend and backend API.
+- **Interactive API Documentation:** Provides OpenAPI/Swagger documentation through `/docs`.
 
 ---
 
 ## 3. System Architecture
 
-HN-Sage follows a modular, layered architecture that separates the frontend, application services, external data integration, retrieval engine, AI inference, and database operations.
+HN-Sage follows a modular, layered architecture. Each major component has a defined responsibility, allowing data ingestion, retrieval, AI inference, database operations, and frontend functionality to evolve independently.
 
 ### 3.1 Architecture Diagram
 
@@ -142,27 +127,27 @@ HN-Sage follows a modular, layered architecture that separates the frontend, app
 flowchart TB
     USER["End Users"]
 
-    subgraph FRONTEND["Presentation Layer"]
+    subgraph PRESENTATION["Presentation Layer"]
         WEB["Web Application<br/>HTML / CSS / JavaScript"]
-        UI["Authentication | Search | AI Chat | Analytics"]
-        WEB --- UI
+        FEATURES["Login | Search | AI Chat | Live Feed | Analytics"]
+        WEB --> FEATURES
     end
 
-    subgraph BACKEND["Application Layer"]
+    subgraph APPLICATION["Application Layer"]
         API["FastAPI Application"]
         AUTH["Authentication and Sessions"]
-        ROUTES["Application API Routes"]
-        API --- AUTH
-        API --- ROUTES
+        ROUTES["API Routes"]
+        API --> AUTH
+        API --> ROUTES
     end
 
-    subgraph SERVICES["Core Services"]
+    subgraph CORE["Core Application Services"]
         RET["Hybrid Retrieval Engine"]
         LLM["LLM Provider Abstraction"]
         ANALYTICS["Analytics Services"]
     end
 
-    subgraph INGESTION["Data Integration Layer"]
+    subgraph INTEGRATION["Data Integration Layer"]
         HN["Hacker News Adapter"]
         LOB["Lobsters Adapter"]
         ORCH["Ingestion Orchestrator"]
@@ -170,16 +155,16 @@ flowchart TB
         LOB --> ORCH
     end
 
-    subgraph STORAGE["Data Layer"]
-        DB[("Operational Database<br/>SQLite")]
+    subgraph STORAGE["Storage Layer"]
+        DB[("SQLite Operational Database")]
         FAISS[("FAISS Vector Index")]
         FTS["SQLite FTS5 / BM25"]
-        DW[("Data Warehouse<br/>Star Schema")]
+        DW[("Star Schema Data Warehouse")]
     end
 
-    subgraph AI["AI Inference Providers"]
-        OLLAMA["Ollama"]
-        DEEPSEEK["DeepSeek / Compatible API"]
+    subgraph PROVIDERS["LLM Providers"]
+        LOCAL["Ollama"]
+        CLOUD["DeepSeek / Compatible API"]
     end
 
     USER --> WEB
@@ -189,55 +174,55 @@ flowchart TB
     ROUTES --> LLM
     ROUTES --> ANALYTICS
 
+    RET --> DB
     RET --> FAISS
     RET --> FTS
-    RET --> DB
-
-    LLM --> OLLAMA
-    LLM --> DEEPSEEK
 
     ORCH --> DB
     ORCH --> FAISS
 
-    DB -->|"ETL"| DW
+    LLM --> LOCAL
+    LLM --> CLOUD
+
+    DB -->|"ETL Pipeline"| DW
     DW --> ANALYTICS
-    ANALYTICS --> WEB
 ```
 
 ### 3.2 Architectural Layers
 
 | Layer | Main Components | Responsibility |
 |---|---|---|
-| Presentation | HTML, CSS, JavaScript | User interaction and data visualization. |
-| Application | FastAPI, routes, authentication | Request handling, session management, and service coordination. |
+| Presentation | HTML, CSS, JavaScript | User interaction and visualization. |
+| Application | FastAPI, API routes, authentication | Request handling and application coordination. |
 | Integration | Hacker News and Lobsters adapters | External data retrieval and normalization. |
-| Processing | Ingestion orchestrator | Chunking, embeddings, and index maintenance. |
-| Retrieval | FAISS, FTS5, RRF, MMR | Finding and ranking relevant discussion passages. |
+| Processing | Ingestion orchestrator | Chunking, embedding, and index maintenance. |
+| Retrieval | FAISS, FTS5, RRF, MMR | Finding and ranking relevant information. |
 | AI Inference | Ollama, DeepSeek | Generating responses using retrieved context. |
 | Operational Storage | SQLite | Transactional and application data. |
 | Analytical Storage | Star Schema warehouse | Reporting and analytical queries. |
 
-### 3.3 RAG Query Workflow
+### 3.3 Data Ingestion Workflow
+
+1. Source adapters retrieve discussion records from external platforms.
+2. Each adapter normalizes its records into a common `RawDoc` structure.
+3. The ingestion orchestrator processes stories and comments.
+4. Discussion content is divided into searchable chunks.
+5. Content hashes identify new or modified content.
+6. Embeddings are generated for content that requires indexing.
+7. Processed records and vector representations are stored.
+8. The ETL process transfers relevant operational records into the data warehouse.
+
+### 3.4 RAG Query Workflow
 
 1. A user submits a natural-language question through the web interface.
 2. FastAPI receives the request and passes it to the retrieval service.
-3. The retrieval engine performs dense vector search and sparse keyword search.
-4. Reciprocal Rank Fusion combines the resulting rankings.
-5. Maximal Marginal Relevance selects a diverse set of relevant passages.
-6. The selected passages are assembled into the LLM prompt.
-7. The configured inference provider generates a response.
-8. The backend streams the answer and supporting references to the frontend.
-
-### 3.4 Data Ingestion Workflow
-
-1. Source adapters retrieve discussion records from external platforms.
-2. Each adapter converts its source-specific data into the common `RawDoc` structure.
-3. The ingestion orchestrator processes stories and comments.
-4. Discussions are divided into searchable passages.
-5. Content hashes are used to identify changed records.
-6. New or modified passages are embedded and indexed.
-7. Processed records are stored in SQLite and the FAISS index.
-8. The ETL pipeline updates the analytical warehouse.
+3. FAISS performs semantic vector retrieval.
+4. SQLite FTS5 performs keyword-based retrieval.
+5. Reciprocal Rank Fusion combines the search rankings.
+6. Maximal Marginal Relevance helps select diverse context.
+7. The selected information is assembled into an LLM prompt.
+8. The configured provider generates a response.
+9. The backend streams the answer and supporting references to the frontend.
 
 ---
 
@@ -245,78 +230,80 @@ flowchart TB
 
 ### 4.1 Multi-Source Integration: Adapter Pattern
 
-Hacker News and Lobsters expose different data structures and retrieval interfaces. Directly coupling the ingestion pipeline to each platform would make the application difficult to extend and maintain.
+Hacker News and Lobsters have different API structures and data representations. Directly coupling the ingestion pipeline to each source would make the application more difficult to maintain and extend.
 
-HN-Sage addresses this through the **Adapter Pattern**.
+HN-Sage addresses this using the **Adapter Pattern**.
 
-Each source implements the `SourceAdapter` protocol, providing a consistent interface for retrieving source data.
+Each source implements the `SourceAdapter` protocol, providing a consistent interface for retrieving and processing external data.
 
-The adapters normalize retrieved records into shared structures:
+The adapters convert source-specific records into normalized internal structures:
 
 - `RawDoc`
 - `RawComment`
 - `SourceAdapter`
 
-The ingestion orchestrator then processes the normalized records without needing to know the original platform's API structure.
+The ingestion orchestrator processes these normalized structures without depending on the original platform's API format.
 
-**Main implementation files:**
+**Implementation files:**
 
 | File | Responsibility |
 |---|---|
-| `sources/base.py` | Defines shared data structures and the adapter protocol. |
-| `sources/hackernews.py` | Retrieves Hacker News discussions. |
-| `sources/lobsters.py` | Retrieves Lobsters discussions. |
-| `orchestrator.py` | Coordinates document processing, chunking, embeddings, and index maintenance. |
+| `sources/base.py` | Defines shared structures and the source adapter protocol. |
+| `sources/hackernews.py` | Handles Hacker News data retrieval. |
+| `sources/lobsters.py` | Handles Lobsters data retrieval. |
+| `orchestrator.py` | Coordinates processing, chunking, embedding, and storage. |
 
-This design provides a clear separation between external data integration and internal application processing.
+This separation allows additional sources to be integrated without redesigning the retrieval engine.
 
-### 4.2 Passage-Level Chunking and Incremental Ingestion
+### 4.2 Passage-Level Processing and Incremental Ingestion
 
-HN-Sage processes discussions at the passage level rather than treating each discussion thread as a single large document.
+Instead of indexing an entire discussion as one large document, HN-Sage divides discussions into smaller searchable units.
 
-A discussion is divided into:
+The processing approach includes:
 
-- A title and story-content passage.
-- Individual comment passages.
+- A title and story-content chunk.
+- Individual comment chunks.
 
-This allows the retrieval engine to identify a particular comment that addresses a question rather than returning only an entire discussion thread.
+This allows the retrieval engine to identify relevant discussion content without necessarily returning an entire thread.
 
-The system also uses content hashing to detect changes. Unchanged content does not need to be embedded again, reducing unnecessary processing.
+HN-Sage also uses content hashing to detect changes. When a chunk remains unchanged, the system can avoid unnecessary embedding operations.
 
-### 4.3 Hybrid Retrieval Engine
+### 4.3 Hybrid Information Retrieval
 
-HN-Sage combines dense and sparse retrieval to improve search coverage.
+HN-Sage combines two complementary retrieval methods.
 
-| Method | Technology | Function |
+| Retrieval Method | Technology | Purpose |
 |---|---|---|
-| Dense Retrieval | FAISS | Finds passages with similar semantic meaning. |
-| Sparse Retrieval | SQLite FTS5 / BM25 | Finds passages based on keyword relevance. |
-| Rank Fusion | Reciprocal Rank Fusion | Combines rankings from different retrieval methods. |
-| Diversification | Maximal Marginal Relevance | Reduces redundant retrieved passages. |
+| Dense Retrieval | FAISS | Finds semantically related information. |
+| Sparse Retrieval | SQLite FTS5 / BM25 | Finds keyword-relevant information. |
+| Rank Fusion | RRF | Combines retrieval rankings. |
+| Diversification | MMR | Balances relevance and diversity. |
 
 #### Dense Retrieval: FAISS
 
-Dense retrieval converts discussion passages and user queries into numerical embeddings using a sentence-transformer model.
+Dense retrieval converts discussion content and user queries into numerical embeddings using a sentence-transformer model.
 
 The default embedding model is:
 
 `all-MiniLM-L6-v2`
 
-FAISS performs similarity search over the stored vectors to identify semantically related passages.
+This model produces 384-dimensional embeddings.
+
+FAISS performs similarity search over the stored vectors, allowing HN-Sage to retrieve conceptually related discussions even when the exact search terms differ.
 
 #### Sparse Retrieval: SQLite FTS5 and BM25
 
-Sparse retrieval uses SQLite's Full-Text Search extension to identify passages containing relevant terms.
+Sparse retrieval uses SQLite's Full-Text Search extension to identify relevant content through keyword matching.
 
-BM25 ranking helps prioritize keyword matches according to their relevance.
+BM25 ranking helps prioritize results according to their lexical relevance.
 
-This method complements semantic search, particularly when users search for specific technical terms, names, or phrases.
+This complements semantic search, particularly when users search for technical terms, specific names, or phrases.
 
 #### Reciprocal Rank Fusion (RRF)
 
-The two retrieval methods produce rankings that use different relevance scales. Combining their raw scores directly can produce unreliable results.
+FAISS and BM25 produce rankings using different relevance measurements. Combining their raw scores directly can lead to inconsistent ranking behavior.
 
-HN-Sage uses Reciprocal Rank Fusion to combine rankings instead.
+HN-Sage uses Reciprocal Rank Fusion to combine the rankings.
 
 \[
 RRF(d)=\sum_{r\in R}\frac{1}{k+rank_r(d)}
@@ -326,14 +313,14 @@ Where:
 
 - \(d\) = Candidate document.
 - \(R\) = Set of retrieval rankings.
-- \(rank_r(d)\) = Document position in ranking \(r\).
+- \(rank_r(d)\) = Position of the document in ranking \(r\).
 - \(k\) = Ranking constant.
 
-RRF rewards documents that appear near the top of multiple retrieval rankings.
+RRF prioritizes documents that appear near the top of multiple retrieval rankings.
 
 #### Maximal Marginal Relevance (MMR)
 
-After rank fusion, MMR helps select passages that are both relevant to the query and different from previously selected passages.
+MMR helps balance query relevance and diversity when selecting retrieved information.
 
 \[
 MMR(D)=\lambda Sim(D,Q)
@@ -342,78 +329,80 @@ MMR(D)=\lambda Sim(D,Q)
 
 Where:
 
-- \(D\) = Candidate passage.
+- \(D\) = Candidate document.
 - \(Q\) = User query.
-- \(S\) = Previously selected passages.
+- \(S\) = Previously selected documents.
 - \(\lambda\) = Relevance/diversity parameter.
 
-A higher lambda emphasizes query relevance, while a lower lambda places greater emphasis on diversity.
+A higher lambda emphasizes relevance, while a lower lambda places greater emphasis on diversity.
 
 ### 4.4 Provider-Agnostic LLM Integration
 
-The `src/core/llm.py` module abstracts the inference provider from the rest of the application.
+The `src/core/llm.py` module separates language-model inference from the retrieval and application layers.
 
-HN-Sage currently supports:
+HN-Sage supports:
 
 | Provider | Technology | Execution |
 |---|---|---|
-| Local | Ollama | Runs inference on the host machine. |
-| Cloud | DeepSeek | Sends inference requests to a compatible API endpoint. |
+| Local inference | Ollama | Runs on the host machine. |
+| Cloud inference | DeepSeek | Uses a compatible remote API. |
 
 The provider is selected through environment configuration.
 
-This abstraction makes it possible to change inference providers without rewriting the retrieval or application layers.
+This approach reduces dependency on a single AI service and allows the inference provider to be changed without redesigning the retrieval engine.
 
 ### 4.5 Streaming Responses
 
-HN-Sage delivers generated responses incrementally instead of waiting for the complete answer.
+HN-Sage delivers generated responses incrementally.
 
-The backend uses newline-delimited JSON (`application/x-ndjson`) for streaming output.
+The backend uses newline-delimited JSON:
 
-This allows the frontend to process incoming response data progressively, improving the interaction experience during longer generations.
+`application/x-ndjson`
 
-### 4.6 Article Summarization
+Each streamed response can be processed by the frontend as it arrives, rather than waiting for the complete generation to finish.
 
-The application also supports on-demand summarization of external article URLs.
+This improves responsiveness during longer AI interactions.
 
-The backend extracts text from supported HTML and PDF documents and passes the extracted content to the configured language model for summarization.
+### 4.6 On-Demand Article Summarization
 
-This feature extends HN-Sage beyond its indexed discussion corpus by allowing users to summarize individual documents on demand.
+HN-Sage supports summarization of external article URLs.
+
+The backend extracts text from supported HTML and PDF documents and passes the extracted content to the configured LLM provider.
+
+The resulting summary is streamed back to the frontend.
+
+This extends the application beyond its indexed discussion database by allowing users to summarize individual external documents.
 
 ---
 
 ## 5. Database and Data Warehouse
 
-HN-Sage uses separate operational and analytical database structures to support application transactions and reporting requirements.
+HN-Sage separates operational data management from analytical reporting through an operational database and a Star Schema data warehouse.
 
 ### 5.1 Operational Database (OLTP)
 
-**Technology:** SQLite
+**Technology: SQLite**
 
-The operational database stores the primary application records, including discussions, comments, searchable passages, and user information.
+The operational database stores the application's primary records, including discussions, comments, searchable content, and user information.
 
-Key database features:
+Key database features include:
 
 | Feature | Purpose |
 |---|---|
 | WAL Mode | Improves concurrency between database readers and writers. |
 | Foreign Keys | Maintains relationships between related records. |
-| FTS5 | Provides full-text keyword search. |
-| Synchronization Triggers | Keeps full-text indexes synchronized with source records. |
-| Versioned Migrations | Manages schema changes through SQL migration files. |
+| FTS5 | Provides full-text keyword retrieval. |
+| Synchronization Triggers | Keep full-text indexes synchronized with source records. |
+| Versioned Migrations | Manage schema evolution through SQL migration files. |
 
-The database uses versioned SQL migrations to support controlled schema evolution.
+### 5.2 Analytical Data Warehouse (OLAP)
 
-### 5.2 Analytical Database (OLAP)
-
-The data warehouse uses a **Star Schema** designed for analytical queries and reporting.
-
-It consists of a central fact table connected to descriptive dimension tables.
+The analytical database uses a **Star Schema** consisting of a central fact table and supporting dimension tables.
 
 | Table | Type | Description |
 |---|---|---|
-| `dw_fact_stories` | Fact | Stores story-level measures such as score and comment count. |
-| `dw_dim_source` | Dimension | Identifies the original discussion platform. |
+| `dw_fact_stories` | Fact | Stores story-level measurements, including scores and comment counts. |
+| `dw_dim_source` | Dimension | Identifies the originating discussion platform. |
 | `dw_dim_author` | Dimension | Stores normalized author information. |
 | `dw_dim_time` | Dimension | Stores date-related attributes. |
 
@@ -460,7 +449,7 @@ The ETL implementation is located in:
 
 `src/scripts/etl.py`
 
-The pipeline performs three major operations:
+The pipeline performs three major operations.
 
 **Extract**
 - Retrieves story records from the operational database.
@@ -471,65 +460,63 @@ The pipeline performs three major operations:
 - Prepares fact records and dimension relationships.
 
 **Load**
-- Inserts or updates the corresponding warehouse records.
+- Inserts or updates warehouse records.
 
-The ETL pipeline is also scheduled through the application's background processing mechanism.
+The ETL process is also integrated with the application's background processing mechanism.
 
 ### 5.5 Analytics Dashboard
 
-The dashboard uses Chart.js to visualize information stored in the data warehouse.
+The analytics dashboard uses Chart.js to visualize information from the data warehouse.
 
 Its documented capabilities include:
 
-- Source distribution.
-- Top-author charts.
+- Source distribution charts.
+- Top-author visualizations.
 - Filterable analytical records.
 - Warehouse-backed data exploration.
 
-The warehouse separates reporting workloads from the primary application operations and provides a structured foundation for further analysis.
+The warehouse provides a structured environment for reporting without requiring every analytical query to operate directly on the primary application data.
 
 ---
 
 ## 6. Retrieval Evaluation
 
-HN-Sage includes a retrieval evaluation framework that compares different search configurations using a 25-query golden dataset.
+HN-Sage includes a retrieval evaluation framework that compares different search configurations using a **25-query golden dataset**.
 
-Relevance is matched against the expected title, URL, or retrieved passage.
+Relevance is matched against expected titles, URLs, or retrieved passages.
 
-### 6.1 Evaluation Results
+### 6.1 Benchmark Results
 
 | Configuration | Recall@5 | MRR | Average Latency |
 |---|---:|---:|---:|
 | Vector Only (FAISS) | 88.0% | 0.833 | 25.8 ms |
 | BM25 Only (FTS5) | 28.0% | 0.280 | 21.5 ms |
 | Hybrid, MMR λ = 1.0 | **92.0%** | **0.860** | 25.9 ms |
-| Hybrid, MMR λ = 0.7 (Default) | **92.0%** | **0.860** | 31.3 ms |
+| Hybrid, MMR λ = 0.7 | **92.0%** | **0.860** | 31.3 ms |
 | Hybrid, MMR λ = 0.5 | 88.0% | 0.833 | 32.0 ms |
 | Hybrid, MMR λ = 0.3 | 88.0% | 0.833 | 25.7 ms |
 
-### 6.2 Results Interpretation
+### 6.2 Results Analysis
 
-The evaluation demonstrates several observations:
+**Hybrid retrieval achieves the highest measured retrieval performance.**
 
-**Hybrid retrieval improves search coverage.**
-
-Hybrid retrieval achieves 92% Recall@5, compared with 88% for vector-only retrieval. Combining semantic and keyword-based retrieval improves the likelihood of retrieving relevant passages within the top five results.
+The hybrid configuration achieves 92% Recall@5, compared with 88% for vector-only retrieval. Combining semantic and keyword-based search improves the retrieval coverage for the tested queries.
 
 **BM25 alone performs less effectively on this dataset.**
 
-BM25 achieves 28% Recall@5. This suggests that keyword matching alone is less effective for the conceptual queries represented in the evaluation dataset.
+The BM25-only configuration achieves 28% Recall@5. This suggests that keyword matching alone is insufficient for many conceptual queries represented in the golden dataset.
 
 **MMR introduces a relevance-diversity trade-off.**
 
-The default lambda value of 0.7 maintains the same Recall@5 and MRR as pure rank fusion in this evaluation, while introducing a modest increase in average latency.
+The default lambda of 0.7 maintains the hybrid configuration's measured Recall@5 and MRR, with an increase in average latency to 31.3 ms.
 
-Lower lambda values produce weaker retrieval metrics on this particular dataset.
+Lower lambda values show reduced retrieval metrics in this particular benchmark.
 
-**Hybrid retrieval provides the strongest measured result.**
+**Overall observation:**
 
-The hybrid configuration with MMR lambda 0.7 achieves 92% Recall@5 and 0.860 MRR.
+Hybrid retrieval provides the strongest measured balance of search coverage and ranking quality in the current evaluation.
 
-These results apply to the current 25-query evaluation dataset and should not be interpreted as universal performance guarantees.
+These measurements apply to the existing 25-query dataset and should not be interpreted as universal performance guarantees.
 
 ### 6.3 Reproducing the Evaluation
 
@@ -539,7 +526,7 @@ Run the evaluation script:
 python -m src.scripts.eval
 ```
 
-For the evaluation methodology, interpretation, and threats to validity, see:
+For additional details about the dataset, methodology, interpretation, and limitations, see:
 
 [`docs/evaluation.md`](docs/evaluation.md)
 
@@ -551,7 +538,7 @@ For the evaluation methodology, interpretation, and threats to validity, see:
 HN-Sage/
 │
 ├── data/                         # Generated local data (gitignored)
-│   ├── hn.db                     # Operational database and warehouse
+│   ├── hn.db                     # Operational DB and warehouse
 │   └── hn.faiss                  # FAISS vector index
 │
 ├── docs/                         # Supporting documentation
@@ -569,8 +556,8 @@ HN-Sage/
 │   ├── db.py                     # Database connections and migrations
 │   │
 │   ├── api/
-│   │   ├── auth.py               # Registration, login, and session handling
-│   │   └── routes.py             # Search, AI, live feed, and analytics routes
+│   │   ├── auth.py               # Authentication and session handling
+│   │   └── routes.py             # Application API endpoints
 │   │
 │   ├── core/
 │   │   ├── retrieval.py          # Hybrid search, RRF, and MMR
@@ -587,7 +574,7 @@ HN-Sage/
 │       ├── etl.py                # Data warehouse ETL
 │       └── eval.py               # Retrieval evaluation
 │
-├── static/                       # Frontend application
+├── static/
 │   ├── index.html                # Main application interface
 │   ├── login.html                # Authentication interface
 │   ├── style.css                 # Application styling
@@ -606,7 +593,7 @@ HN-Sage/
 
 ### 8.1 Prerequisites
 
-Ensure the following are installed:
+Before running HN-Sage, install:
 
 - Python 3.10 or newer.
 - Git.
@@ -647,43 +634,39 @@ pip install -r requirements.txt
 
 ### 8.5 Configure Environment Variables
 
-Create a `.env` file in the project root.
+Create a `.env` file in the project's root directory.
 
-**Recommended local configuration:**
+**Local inference configuration:**
 
 ```env
-# LLM Provider
 LLM_PROVIDER=ollama
 OLLAMA_MODEL=llama3.2
 
-# Session Security
-SESSION_SECRET=replace-with-a-long-random-string
+SESSION_SECRET=replace-with-a-long-random-secret
 ```
 
-**Alternative cloud configuration:**
+**Cloud inference configuration:**
 
 ```env
-# LLM Provider
 LLM_PROVIDER=openai
 LLM_API_KEY=your-deepseek-api-key
 LLM_BASE_URL=https://api.deepseek.com/v1
 LLM_MODEL=deepseek-chat
 
-# Session Security
-SESSION_SECRET=replace-with-a-long-random-string
+SESSION_SECRET=replace-with-a-long-random-secret
 ```
 
-Do not commit your `.env` file or expose API credentials.
+Do not commit `.env` files or expose API credentials in frontend code.
 
-### 8.6 Prepare Ollama (Local Inference Only)
+### 8.6 Prepare Ollama
 
-Download the model:
+For local inference, download the model:
 
 ```bash
 ollama pull llama3.2
 ```
 
-Ensure the Ollama service is running before using the application.
+Ensure the Ollama service is running before starting the application.
 
 ### 8.7 Ingest Discussion Data
 
@@ -696,7 +679,7 @@ python -m src.ingest.sources.lobsters
 
 The ingestion process retrieves and processes discussions from the supported platforms.
 
-The `data/` directory and database schema are created automatically during initialization, according to the current project implementation.
+The `data/` directory and database schema are created automatically during initialization.
 
 ### 8.8 Start the Application
 
@@ -706,13 +689,13 @@ uvicorn src.main:app --reload
 
 Open the application:
 
-**http://localhost:8000**
+`http://localhost:8000`
 
 Interactive API documentation:
 
-**http://localhost:8000/docs**
+`http://localhost:8000/docs`
 
-### 8.9 Default Account
+### 8.9 Default Administrator Account
 
 On first startup, the database is seeded with a default account:
 
@@ -723,34 +706,32 @@ On first startup, the database is seeded with a default account:
 
 Change the default password immediately or register another account through the login page.
 
-If the database is empty, the application also performs a small bootstrap ingestion and begins its scheduled background ingestion process.
+If the database is empty, the application performs a small bootstrap ingestion and begins its scheduled background ingestion process.
 
 ---
 
 ## 9. Configuration
 
-HN-Sage uses environment variables to control its AI provider, retrieval behavior, embedding model, ingestion limits, and session security.
+HN-Sage uses environment variables to configure its inference provider, retrieval behavior, embedding model, ingestion limits, and session security.
 
 ### 9.1 Environment Variables
 
-| Variable | Default | Description |
+| Variable | Default | Purpose |
 |---|---|---|
 | `LLM_PROVIDER` | `ollama` | Selects `ollama` or `openai`. |
-| `OLLAMA_MODEL` | `llama3.2` | Local Ollama model name. |
+| `OLLAMA_MODEL` | `llama3.2` | Local Ollama model. |
 | `OLLAMA_URL` | `http://localhost:11434` | Ollama service endpoint. |
-| `LLM_API_KEY` | None | API key for cloud inference. |
-| `LLM_BASE_URL` | DeepSeek endpoint | Cloud provider API base URL. |
-| `LLM_MODEL` | `deepseek-chat` | Cloud inference model name. |
-| `EMBED_MODEL` | `all-MiniLM-L6-v2` | Sentence-transformer embedding model. |
+| `LLM_API_KEY` | None | Cloud inference API key. |
+| `LLM_BASE_URL` | DeepSeek endpoint | Compatible provider API base URL. |
+| `LLM_MODEL` | `deepseek-chat` | Cloud model name. |
+| `EMBED_MODEL` | `all-MiniLM-L6-v2` | Sentence-transformer model. |
 | `RETRIEVAL_MODE` | `hybrid` | Selects `hybrid`, `vector`, or `bm25`. |
-| `MMR_LAMBDA` | `0.7` | Controls the relevance/diversity balance. |
-| `INGEST_LIMIT` | `300` | Number of stories fetched per ingestion run. |
+| `MMR_LAMBDA` | `0.7` | Relevance/diversity balance. |
+| `INGEST_LIMIT` | `300` | Stories fetched per ingestion run. |
 | `COMMENTS_PER_STORY` | `10` | Maximum comments retained per story. |
-| `SESSION_SECRET` | Development default | Secret used to sign session cookies. |
+| `SESSION_SECRET` | Development default | Secret used for signing session cookies. |
 
-The listed defaults should be kept synchronized with `src/config.py`.
-
-### 9.2 Changing AI Providers
+### 9.2 Switching AI Providers
 
 **Local inference:**
 
@@ -768,15 +749,13 @@ LLM_BASE_URL=https://api.deepseek.com/v1
 LLM_MODEL=deepseek-chat
 ```
 
-### 9.3 Retrieval Configuration
+### 9.3 Retrieval Modes
 
-The retrieval engine supports three configurations:
-
-| Mode | Behavior |
+| Mode | Description |
 |---|---|
 | `vector` | FAISS semantic retrieval only. |
 | `bm25` | SQLite FTS5 keyword retrieval only. |
-| `hybrid` | Combines vector and keyword rankings through RRF. |
+| `hybrid` | Combines semantic and keyword rankings using RRF. |
 
 **Windows PowerShell examples:**
 
@@ -797,13 +776,13 @@ uvicorn src.main:app --reload
 
 ### 9.4 MMR Configuration
 
-The `MMR_LAMBDA` variable controls the relevance-diversity balance.
+The `MMR_LAMBDA` variable controls the balance between relevance and diversity.
 
 | Value | Behavior |
 |---|---|
 | `1.0` | Prioritizes relevance without a diversity penalty. |
-| `0.7` | Default balance, favoring relevance. |
-| `0.5` | Equal weighting of relevance and diversity. |
+| `0.7` | Default configuration. |
+| `0.5` | Balances relevance and diversity equally. |
 | `0.3` | Places greater emphasis on diversity. |
 
 Example:
@@ -817,28 +796,24 @@ uvicorn src.main:app --reload
 
 ## 10. API Reference
 
-The FastAPI backend exposes endpoints for application health, discussion feeds, retrieval, AI generation, summarization, analytics, and authentication.
+HN-Sage exposes API endpoints for authentication, discussion retrieval, search, AI generation, summarization, and analytics.
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/health` | Returns service status, vector count, and active model information. |
-| GET | `/live` | Retrieves recent Hacker News stories through the backend. |
+| GET | `/health` | Returns service status and model information. |
+| GET | `/live` | Retrieves recent Hacker News stories. |
 | GET | `/stories?limit=` | Retrieves recent stories across supported sources. |
 | GET | `/search?q=&k=` | Performs retrieval against the local index. |
 | GET | `/ask/stream?q=&k=` | Streams a RAG-generated response with citations. |
-| GET | `/summarize?url=` | Streams a summary of an external HTML or PDF URL. |
+| GET | `/summarize?url=` | Streams a summary of an HTML or PDF URL. |
 | GET | `/analytics?limit=&source=` | Retrieves warehouse aggregates and fact records. |
-| GET / POST | `/login` | Handles authentication. |
+| GET / POST | `/login` | Handles user authentication. |
 | GET / POST | `/register` | Handles user registration. |
 | GET | `/logout` | Clears the active session. |
 
-**Interactive API documentation**
-
-While the application is running, visit:
+Interactive OpenAPI documentation is available at:
 
 `http://localhost:8000/docs`
-
-The Swagger interface provides an interactive view of the available API operations and their request parameters.
 
 ---
 
@@ -848,23 +823,23 @@ HN-Sage includes an automated test suite covering important application componen
 
 ### 11.1 Unit and Integration Tests
 
-Run the tests using:
+Run the test suite:
 
 ```bash
 python -m pytest tests/test_system.py -v
 ```
 
-The test suite covers:
+The tests cover:
 
 - Database operations.
-- Retrieval engine behavior.
+- Retrieval engine functionality.
 - Prompt construction.
-- API functionality.
+- API behavior.
 - Integration between application components.
 
 ### 11.2 Retrieval Evaluation
 
-Run the retrieval benchmark separately:
+Run the retrieval benchmark:
 
 ```bash
 python -m src.scripts.eval
@@ -876,51 +851,49 @@ The evaluation framework measures:
 - Mean Reciprocal Rank (MRR).
 - Average retrieval latency.
 
-For detailed results, refer to the [Retrieval Evaluation](#6-retrieval-evaluation) section.
+For the recorded benchmark results, see [Retrieval Evaluation](#6-retrieval-evaluation).
 
 ---
 
-## 12. Design Decisions
+## 12. Architectural Design Decisions
 
-This section explains the main architectural decisions behind HN-Sage.
-
-### 12.1 One Shared Index for Multiple Sources
+### 12.1 Shared Index Across Data Sources
 
 All supported sources use a shared embedding model and FAISS index.
 
-Using a single index simplifies retrieval and ranking across platforms. Separate source-specific indexes could provide additional flexibility, but would introduce more complexity in storage and result fusion.
+This simplifies retrieval across platforms and allows the application to compare relevant discussions without maintaining separate retrieval pipelines for each source.
 
 ### 12.2 Rank Fusion Instead of Raw Score Fusion
 
-Dense vector similarity and BM25 scores use different scales.
+Vector similarity and BM25 scores operate on different scales.
 
-Directly combining their raw scores can allow one retrieval method to dominate the other.
+Combining their raw scores directly can allow one retrieval method to dominate the other.
 
-RRF avoids this issue by combining ranking positions rather than raw relevance scores.
+RRF avoids this issue by combining ranking positions instead of raw relevance scores.
 
 ### 12.3 SQLite for Operational and Analytical Storage
 
-SQLite keeps the application lightweight and easy to run without requiring a separate database server.
+SQLite keeps the application lightweight and eliminates the need for a separately managed database server.
 
-WAL mode supports concurrent readers while allowing database writes. The database also supports FTS5 indexing and the structured tables required by the warehouse.
+WAL mode improves read/write concurrency, while FTS5 provides built-in full-text search functionality.
 
-This approach is appropriate for the project's current deployment and dataset size, although a larger production deployment may require a server-based database.
+This architecture is suitable for the current project scope. A larger deployment may eventually require a server-based database.
 
 ### 12.4 Local-First AI Inference
 
-Ollama is the default inference provider, allowing language-model execution on the host machine.
+Ollama is the default inference provider, allowing LLM execution on the host machine.
 
-Cloud inference is available through an OpenAI-compatible API configuration.
+Cloud inference is available as an alternative through compatible API configuration.
 
-This design gives users control over where inference takes place while keeping the retrieval and application architecture independent of the selected provider.
+This provides flexibility without coupling the retrieval pipeline to a specific AI provider.
 
-### 12.5 Separate Operational and Analytical Workloads
+### 12.5 Separation of Operational and Analytical Workloads
 
-The operational database supports ingestion, application data, and retrieval-related records.
+The operational database supports application functionality and ingestion.
 
-The warehouse provides a structured environment for analytical queries and dashboard reporting.
+The warehouse provides a structured environment for reporting and analytical queries.
 
-Separating these responsibilities makes the application easier to extend and maintain.
+Separating these responsibilities makes the application easier to maintain and extend.
 
 ---
 
@@ -928,24 +901,25 @@ Separating these responsibilities makes the application easier to extend and mai
 
 ### 13.1 Authentication
 
-HN-Sage uses session-based authentication.
+HN-Sage implements session-based authentication.
 
 Security mechanisms include:
 
-- **Password Hashing:** Passwords are hashed using bcrypt through Passlib.
-- **Signed Sessions:** Session cookies use itsdangerous signing.
-- **HTTP-Only Cookies:** Prevent JavaScript from directly accessing the session cookie.
+- **Password Hashing:** Uses bcrypt through Passlib.
+- **Signed Sessions:** Uses itsdangerous for session-cookie signing.
+- **HTTP-Only Cookies:** Prevents client-side JavaScript from directly reading session cookies.
 - **Registration and Login:** Provides account creation and authentication workflows.
 
-HTTP-only cookies reduce exposure to certain client-side attacks, but do not replace broader web security protections.
+HTTP-only cookies help reduce the exposure of session credentials to certain client-side attacks, but do not replace broader web security protections.
 
 ### 13.2 Credential Management
 
 - Store API keys and session secrets in environment variables.
-- Do not commit `.env` files to version control.
-- Replace development secrets before deployment.
+- Never commit `.env` files to version control.
+- Replace development credentials before deployment.
 - Change the default administrator password.
 - Avoid exposing API credentials in frontend JavaScript.
+- Use HTTPS and appropriate cookie security settings in production.
 
 ### 13.3 Data Privacy
 
@@ -953,12 +927,12 @@ HN-Sage follows a local-first approach.
 
 **When using Ollama:**
 
-- Database files remain on the local machine.
-- FAISS indexes remain local.
+- SQLite database files remain on the local machine.
+- FAISS indexes remain locally stored.
 - Embedding and retrieval operations run locally.
-- LLM inference runs through the local Ollama service.
+- LLM inference is performed through the local Ollama service.
 
-External source ingestion still requires network access to the supported platforms.
+External discussion ingestion still requires network access to the supported platforms.
 
 **When using cloud inference:**
 
@@ -968,65 +942,65 @@ Users should review the provider's data-handling policies before enabling cloud 
 
 ---
 
-## 14. Limitations and Future Improvements
+## 14. Limitations and Future Development
 
-HN-Sage provides a working foundation for multi-source retrieval and AI-assisted knowledge discovery. However, several areas can be improved.
+HN-Sage provides a foundation for multi-source retrieval and AI-assisted knowledge discovery. Several areas remain open for improvement.
 
-### Current Limitations
+### 14.1 Current Limitations
 
 **Evaluation Dataset Size**
 
-The current golden dataset contains 25 queries. A larger dataset with graded relevance judgments would provide stronger evidence of retrieval quality.
+The current golden dataset contains 25 queries. A larger dataset with graded relevance judgments would provide a more comprehensive evaluation of retrieval performance.
 
 **MMR Representation**
 
-MMR operates over a single vector per story in the current implementation. A passage-level or thread-centroid representation could better capture the structure of longer discussions.
+The current implementation operates over a single vector per story. A passage-level or thread-centroid representation could better capture the structure of longer discussions.
 
 **Cross-Source Deduplication**
 
-The same article may appear on both Hacker News and Lobsters. Cross-source deduplication is not currently implemented, so similar results may appear more than once.
+The same article may appear on both Hacker News and Lobsters. Cross-source deduplication is not implemented, so similar results may appear more than once.
 
 **Conversation Context**
 
-The application currently uses single-turn interactions. Persistent multi-turn conversation context is not yet implemented.
+The application currently supports single-turn interactions. Persistent multi-turn conversation context is not yet implemented.
 
-### Future Improvements
+### 14.2 Future Improvements
 
-- Integrate additional discussion sources such as Reddit, Stack Overflow, and GitHub Discussions.
+- Integrate additional sources such as Reddit, Stack Overflow, and GitHub Discussions.
 - Introduce cross-encoder reranking to improve retrieval precision.
-- Expand the evaluation dataset and use graded relevance judgments.
+- Expand the evaluation dataset and introduce graded relevance judgments.
 - Implement cross-source deduplication.
 - Add persistent conversation history and multi-turn context.
-- Expand analytics with topic clustering and trend analysis.
-- Improve monitoring, logging, and ingestion observability.
-- Introduce containerized deployment through Docker.
+- Introduce topic clustering and discussion trend analysis.
+- Improve logging, monitoring, and ingestion observability.
+- Containerize the application using Docker.
 - Explore scalable database and vector-storage alternatives.
 
 ---
 
 ## 15. Academic Project Context
 
-HN-Sage is developed as a final project integrating concepts and practical applications from four computing subjects.
+HN-Sage is developed as a final project demonstrating the integration of concepts from four computing subjects.
 
-| Subject | Concepts Demonstrated | Project Implementation |
+| Subject | Concepts Demonstrated | Implementation in HN-Sage |
 |---|---|---|
-| Application Development and Emerging Technologies (ICS 106) | Artificial intelligence, RAG, LLM integration, vector search, and emerging technologies | AI-powered question answering, provider abstraction, streaming generation, and document summarization |
-| Systems Integration and Architecture (SIA) | API integration, modular architecture, design patterns, and orchestration | Hacker News and Lobsters adapters, layered architecture, and background processing |
-| Advanced Database Systems (ADS) | Database design, indexing, migrations, data warehousing, ETL, and analytics | SQLite, FTS5, synchronization triggers, Star Schema, and warehouse queries |
+| Application Development and Emerging Technologies (ICS 106) | Artificial intelligence, RAG, LLMs, vector search, and emerging technologies | AI question answering, provider abstraction, streaming generation, and article summarization |
+| Systems Integration and Architecture (SIA) | API integration, modular architecture, design patterns, and orchestration | Multi-source adapters, layered architecture, and background processing |
+| Advanced Database Systems (ADS) | Database design, indexing, migrations, data warehousing, and ETL | SQLite, FTS5, synchronization triggers, Star Schema, and warehouse queries |
 | Full Stack Web Development (FSWD) | Frontend development, backend services, authentication, and API communication | HTML, CSS, JavaScript, FastAPI, session authentication, and interactive dashboard |
 
 ### Project Outcomes
 
-The completed system demonstrates the integration of several major computing concepts into one application:
+HN-Sage demonstrates the integration of multiple computing disciplines into one functional application:
 
-1. A functional multi-source web application.
+1. A multi-source web application.
 2. A centralized knowledge base for technology discussions.
-3. A hybrid information retrieval engine.
+3. A hybrid semantic and keyword-based retrieval engine.
 4. An AI-powered question-answering system with source references.
-5. A provider-independent LLM integration layer.
+5. A configurable LLM inference architecture.
 6. An operational database and analytical data warehouse.
 7. An ETL pipeline and interactive analytics dashboard.
-8. A modular architecture with authentication and automated testing.
+8. A modular application architecture with authentication and automated testing.
 
 ---
 

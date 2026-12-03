@@ -19,6 +19,7 @@ faiss-cpu
 # --- Ingestion & scraping ---
 beautifulsoup4
 pypdf
+curl_cffi
 
 # --- Testing ---
 pytest

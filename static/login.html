@@ -10,128 +10,61 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
-    /* Page-specific layout for the centered card */
     body {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      min-height: 100vh;
-      margin: 0;
-      background: var(--bg);
-      padding: 20px;
+      display: flex; justify-content: center; align-items: center;
+      min-height: 100vh; margin: 0; background: var(--bg); padding: 20px;
     }
-
     .login-card {
-      background: var(--card-bg);
-      padding: 40px;
-      border-radius: var(--radius);
-      border: 1px solid var(--border);
-      box-shadow: var(--shadow);
-      width: 100%;
-      max-width: 400px;
+      background: var(--card-bg); padding: 40px; border-radius: var(--radius);
+      border: 1px solid var(--border); box-shadow: var(--shadow);
+      width: 100%; max-width: 400px;
     }
-
-    .login-header {
-      text-align: center;
-      margin-bottom: 32px;
-    }
-
-    .login-header svg {
-      color: var(--accent);
-      margin-bottom: 16px;
-    }
-
+    .login-header { text-align: center; margin-bottom: 32px; }
+    .login-header svg { color: var(--accent); margin-bottom: 16px; }
     .login-header h2 {
-      margin: 0;
-      font-size: 1.25rem;
-      color: var(--text);
-      letter-spacing: -0.02em;
-      font-weight: 700;
+      margin: 0; font-size: 1.25rem; color: var(--text);
+      letter-spacing: -0.02em; font-weight: 700;
     }
-
-    .login-header p {
-      margin: 8px 0 0;
-      font-size: 0.85rem;
-      color: var(--muted);
-    }
-
-    .form-group {
-      margin-bottom: 20px;
-    }
-
+    .login-header p { margin: 8px 0 0; font-size: 0.85rem; color: var(--muted); }
+    .form-group { margin-bottom: 20px; }
     .form-group label {
-      display: block;
-      margin-bottom: 6px;
-      font-weight: 500;
-      font-size: 0.85rem;
-      color: var(--muted);
+      display: block; margin-bottom: 6px; font-weight: 500;
+      font-size: 0.85rem; color: var(--muted);
     }
-
     .form-group input {
-      width: 100%;
-      padding: 10px 14px;
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      background: var(--bg);
-      color: var(--text);
-      font-family: inherit;
-      font-size: 0.9rem;
+      width: 100%; padding: 10px 14px; border: 1px solid var(--border);
+      border-radius: var(--radius); background: var(--bg); color: var(--text);
+      font-family: inherit; font-size: 0.9rem;
       transition: border-color 0.15s, box-shadow 0.15s;
     }
-
     .form-group input:focus {
-      outline: none;
-      border-color: var(--accent);
+      outline: none; border-color: var(--accent);
       box-shadow: 0 0 0 3px rgba(255, 102, 0, 0.15);
     }
-
     .form-group button {
-      width: 100%;
-      padding: 12px;
-      background: var(--accent);
-      color: white;
-      border: none;
-      border-radius: var(--radius);
-      font-weight: 600;
-      cursor: pointer;
-      margin-top: 8px;
-      font-size: 0.95rem;
+      width: 100%; padding: 12px; background: var(--accent); color: white;
+      border: none; border-radius: var(--radius); font-weight: 600;
+      cursor: pointer; margin-top: 8px; font-size: 0.95rem;
       transition: background 0.15s;
     }
-
-    .form-group button:hover {
-      background: var(--accent-hover);
-    }
-
+    .form-group button:hover { background: var(--accent-hover); }
     .error {
-      color: var(--error-text);
-      background: var(--error-bg);
-      border: 1px solid var(--error-border);
-      padding: 12px;
-      border-radius: var(--radius);
-      text-align: center;
-      margin-bottom: 20px;
-      font-size: 0.85rem;
+      color: var(--error-text); background: var(--error-bg);
+      border: 1px solid var(--error-border); padding: 12px;
+      border-radius: var(--radius); text-align: center;
+      margin-bottom: 20px; font-size: 0.85rem;
     }
-
+    .invite-badge {
+      display: block; text-align: center; font-size: 0.8rem;
+      color: var(--accent); background: rgba(255, 102, 0, 0.1);
+      border: 1px solid rgba(255, 102, 0, 0.25);
+      border-radius: 20px; padding: 6px 12px; margin-bottom: 20px;
+    }
     .toggle-link {
-      text-align: center;
-      font-size: 0.85rem;
-      margin-top: 24px;
-      display: block;
-      color: var(--muted);
-      text-decoration: none;
+      text-align: center; font-size: 0.85rem; margin-top: 24px; color: var(--muted);
     }
-
-    .toggle-link a {
-      color: var(--link);
-      text-decoration: none;
-      font-weight: 500;
-    }
-
-    .toggle-link a:hover {
-      text-decoration: underline;
-    }
+    .toggle-link a { color: var(--link); text-decoration: none; font-weight: 500; }
+    .toggle-link a:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
@@ -142,19 +75,29 @@
       </svg>
       <h2>{% if is_register %}Create an Account{% else %}Sign in to HN-Sage{% endif %}</h2>
       <p>
-        {% if is_register %}
-          Registration requires a key from the administrator.
+        {% if is_register and invite_token %}
+          You were invited. Choose a username and password.
+        {% elif is_register %}
+          Registration requires an invite or a key from the administrator.
         {% else %}
           Access your AI-powered knowledge engine.
         {% endif %}
       </p>
     </div>
 
+    {% if invite_token %}
+      <span class="invite-badge">Invite link verified</span>
+    {% endif %}
+
     {% if error %}
       <div class="error">{{ error }}</div>
     {% endif %}
 
     <form action="{% if is_register %}/register{% else %}/login{% endif %}" method="post">
+      {% if invite_token %}
+        <input type="hidden" name="invite_token" value="{{ invite_token }}">
+      {% endif %}
+
       <div class="form-group">
         <label for="username">Username</label>
         <input type="text" id="username" name="username" required
@@ -168,7 +111,7 @@
                placeholder="••••••••">
       </div>
 
-      {% if is_register %}
+      {% if require_key %}
       <div class="form-group">
         <label for="registration_key">Registration Key</label>
         <input type="password" id="registration_key" name="registration_key" required
@@ -186,6 +129,8 @@
         Already have an account? <a href="/login">Sign in</a>
       {% elif allow_registration %}
         Need an account? <a href="/register">Register here</a>
+      {% else %}
+        Need an account? Ask the administrator for an invite link.
       {% endif %}
     </div>
   </div>

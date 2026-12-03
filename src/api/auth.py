@@ -31,25 +31,24 @@ SESSION_COOKIE = "session_token"
 SESSION_MAX_AGE = 86400  # 24 hours
 
 
+# ------------------------------------------------------------------ session
+
 def create_session_token(username: str) -> str:
     return serializer.dumps({"user": username})
 
 
 def verify_session_token(token: str):
     try:
-        data = serializer.loads(token, max_age=SESSION_MAX_AGE)
-        return data.get("user")
+        return serializer.loads(token, max_age=SESSION_MAX_AGE).get("user")
     except (SignatureExpired, BadTimeSignature):
         return None
 
 
 def _cookie_is_secure(request: Request) -> bool:
-    """Resolve the Secure flag: explicit config, else follow the request scheme."""
     if COOKIE_SECURE == "true":
         return True
     if COOKIE_SECURE == "false":
         return False
-    # auto: trust the proxy header first, then the URL scheme
     proto = request.headers.get("x-forwarded-proto", "")
     if proto:
         return proto.split(",")[0].strip() == "https"
@@ -67,7 +66,38 @@ def _set_session_cookie(response, token: str, request: Request) -> None:
     )
 
 
-def _render(request: Request, *, is_register: bool, error: str | None = None):
+# ------------------------------------------------------------------ invites
+
+def _invite_is_valid(token: str) -> bool:
+    """True if the token exists and has not been consumed."""
+    if not token:
+        return False
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT used_at FROM invites WHERE token = ?", (token,)
+        ).fetchone()
+    return bool(row) and row["used_at"] is None
+
+
+def _consume_invite(conn, token: str, username: str) -> bool:
+    """Atomically mark an invite used. Returns False if it was already taken."""
+    cur = conn.execute(
+        "UPDATE invites SET used_at = ?, used_by = ? WHERE token = ? AND used_at IS NULL",
+        (int(time.time()), username, token),
+    )
+    return cur.rowcount == 1
+
+
+# ------------------------------------------------------------------ rendering
+
+def _render(
+    request: Request,
+    *,
+    is_register: bool,
+    error: str | None = None,
+    invite_token: str | None = None,
+):
+    require_key = is_register and not invite_token and ALLOW_REGISTRATION
     return templates.TemplateResponse(
         request,
         "login.html",
@@ -75,10 +105,14 @@ def _render(request: Request, *, is_register: bool, error: str | None = None):
             "request": request,
             "is_register": is_register,
             "allow_registration": ALLOW_REGISTRATION,
+            "invite_token": invite_token,
+            "require_key": require_key,
             "error": error,
         },
     )
 
+
+# ------------------------------------------------------------------ routes
 
 @router.get("/login", response_class=HTMLResponse)
 async def login_page(request: Request):
@@ -94,7 +128,6 @@ async def login(request: Request, username: str = Form(...), password: str = For
             "SELECT * FROM users WHERE username = ?", (username,)
         ).fetchone()
 
-    # bcrypt.verify is constant-time; the parameterised query prevents injection.
     if not user or not pwd_context.verify(password, user["password_hash"]):
         return _render(request, is_register=False, error="Invalid username or password")
 
@@ -104,9 +137,22 @@ async def login(request: Request, username: str = Form(...), password: str = For
 
 
 @router.get("/register", response_class=HTMLResponse)
-async def register_page(request: Request):
+async def register_page(request: Request, invite: str = ""):
+    invite = invite.strip()
+
+    if invite:
+        if _invite_is_valid(invite):
+            return _render(request, is_register=True, invite_token=invite)
+        return _render(
+            request,
+            is_register=True,
+            error="That invite link is invalid or has already been used.",
+            invite_token=None,
+        )
+
     if not ALLOW_REGISTRATION:
         return RedirectResponse(url="/login", status_code=303)
+
     return _render(request, is_register=True)
 
 
@@ -116,38 +162,56 @@ async def register(
     username: str = Form(...),
     password: str = Form(...),
     registration_key: str = Form(""),
+    invite_token: str = Form(""),
 ):
-    if not ALLOW_REGISTRATION:
+    invite_token = invite_token.strip()
+
+    if not invite_token and not ALLOW_REGISTRATION:
         raise HTTPException(status_code=403, detail="Registration is disabled.")
 
     check_rate_limit(request, "register", LOGIN_RATE_LIMIT, LOGIN_RATE_WINDOW)
 
-    if not secrets.compare_digest(registration_key, REGISTRATION_KEY):
-        return _render(request, is_register=True, error="Invalid registration key.")
+    def fail(msg: str):
+        # Preserve the invite context so the user can correct and retry
+        return _render(
+            request,
+            is_register=True,
+            error=msg,
+            invite_token=invite_token or None,
+        )
+
+    # Path A: invite link. Path B: shared registration key.
+    if not invite_token:
+        if not secrets.compare_digest(registration_key, REGISTRATION_KEY):
+            return fail("Invalid registration key.")
 
     username = username.strip()
     if len(username) < 3:
-        return _render(
-            request, is_register=True, error="Username must be at least 3 characters."
-        )
+        return fail("Username must be at least 3 characters.")
     if len(password) < 8:
-        return _render(
-            request, is_register=True, error="Password must be at least 8 characters."
-        )
+        return fail("Password must be at least 8 characters.")
 
-    with get_db() as conn:
-        if conn.execute(
-            "SELECT 1 FROM users WHERE username = ?", (username,)
-        ).fetchone():
-            return _render(
-                request, is_register=True, error="That username is already taken."
+    try:
+        with get_db() as conn:
+            if conn.execute(
+                "SELECT 1 FROM users WHERE username = ?", (username,)
+            ).fetchone():
+                return fail("That username is already taken.")
+
+            # Consume the invite in the same transaction as the user insert.
+            # If the insert raises, the transaction rolls back and the invite
+            # is NOT burned.
+            if invite_token:
+                if not _consume_invite(conn, invite_token, username):
+                    return fail("That invite link is invalid or has already been used.")
+
+            conn.execute(
+                "INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)",
+                (username, pwd_context.hash(password), int(time.time())),
             )
-
-        conn.execute(
-            "INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)",
-            (username, pwd_context.hash(password), int(time.time())),
-        )
-        conn.commit()
+            conn.commit()
+    except Exception:
+        return fail("Could not create the account. Please try again.")
 
     response = RedirectResponse(url="/", status_code=303)
     _set_session_cookie(response, create_session_token(username), request)

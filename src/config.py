@@ -61,3 +61,7 @@ ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "admin123")
 
 # Deprecated: replaced by session auth. Kept for backward compatibility.
 SECRET_API_KEY = os.getenv("SECRET_API_KEY", "dev-key-123")
+
+# Public base URL, used when printing invite links from the CLI.
+PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "http://localhost:8000").rstrip("/")
+
