@@ -1,6 +1,10 @@
 # src/api/routes.py
 import io
+import ipaddress
 import json
+import logging
+import socket
+from urllib.parse import urlparse
 
 import requests
 from bs4 import BeautifulSoup
@@ -15,6 +19,7 @@ from src.core.quotas import LIMITS, check_quota, record_usage, snapshot
 from src.db import get_db
 
 router = APIRouter()
+log = logging.getLogger("api.routes")
 
 BROWSER_HEADERS = {
     "User-Agent": (
@@ -26,6 +31,33 @@ BROWSER_HEADERS = {
     "Accept-Encoding": "gzip, deflate, br",
     "Upgrade-Insecure-Requests": "1",
 }
+
+# Hosts that must never be fetched server-side (SSRF).
+_BLOCKED_HOSTS = {"localhost", "metadata", "metadata.google.internal"}
+
+
+def _guard_url(url: str) -> None:
+    """Reject non-HTTP schemes and hosts resolving to private address space."""
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        raise HTTPException(status_code=400, detail="Only http and https URLs can be summarized.")
+
+    host = (parsed.hostname or "").lower()
+    if not host or host in _BLOCKED_HOSTS:
+        raise HTTPException(status_code=400, detail="That host is not allowed.")
+
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except socket.gaierror:
+        raise HTTPException(status_code=400, detail="Could not resolve that host.")
+
+    for info in infos:
+        try:
+            ip = ipaddress.ip_address(info[4][0])
+        except ValueError:
+            continue
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+            raise HTTPException(status_code=400, detail="That host resolves to a private address.")
 
 
 def _fetch_url(url: str):
@@ -51,10 +83,15 @@ def health():
     source_counts = {r["source_id"]: r["c"] for r in rows}
     active_model = OLLAMA_MODEL if LLM_PROVIDER == "ollama" else LLM_MODEL
 
+    # The index is loaded lazily and can legitimately be absent (empty volume,
+    # failed bootstrap). Reporting 0 keeps the container healthy so the hourly
+    # loop can recover, instead of failing the healthcheck and crash-looping.
+    index = retrieval.state.get("index")
+
     return {
         "ok": True,
         "mode": RETRIEVAL_MODE,
-        "vectors": retrieval.state["index"].ntotal,
+        "vectors": index.ntotal if index is not None else 0,
         "story_rows": n_docs,
         "chunk_rows": n_chunks,
         "llm_model": f"{LLM_PROVIDER}/{active_model}",
@@ -86,7 +123,7 @@ def quota(request: Request):
 # ---------------------------------------------------------------- stories
 
 @router.get("/stories")
-def get_stories(limit: int = 100):
+def get_stories(limit: int = Query(100, ge=1, le=200)):
     with get_db() as conn:
         half = max(limit // 2, 1)
 
@@ -103,7 +140,13 @@ def get_stories(limit: int = 100):
         all_rows = list(hn_rows) + list(lobsters_rows)
         all_rows.sort(key=lambda r: r["time"] or 0, reverse=True)
 
-        return [
+    out = []
+    for r in all_rows:
+        try:
+            comments = json.loads(r["comments_json"] or "[]")
+        except (TypeError, ValueError):
+            comments = []
+        out.append(
             {
                 "id": r["id"],
                 "source": r["source_id"],
@@ -114,21 +157,21 @@ def get_stories(limit: int = 100):
                 "descendants": r["descendants"],
                 "time": r["time"],
                 "text": r["text"],
-                "comments": json.loads(r["comments_json"] or "[]"),
+                "comments": comments,
             }
-            for r in all_rows
-        ]
+        )
+    return out
 
 
 # ---------------------------------------------------------------- retrieval
 
 @router.get("/search")
-def search(q: str, k: int = Query(10, ge=1, le=30)):
+def search(q: str = Query(..., min_length=1), k: int = Query(10, ge=1, le=30)):
     return retrieval.hybrid_search(q, k=k)
 
 
 @router.get("/ask/stream")
-def ask_stream(request: Request, q: str, k: int = Query(8, ge=1, le=30)):
+def ask_stream(request: Request, q: str = Query(..., min_length=1), k: int = Query(8, ge=1, le=30)):
     username = current_user(request)
     if not username:
         raise HTTPException(status_code=401, detail="Not authenticated")
@@ -150,6 +193,8 @@ def summarize_url(request: Request, url: str):
     username = current_user(request)
     if not username:
         raise HTTPException(status_code=401, detail="Not authenticated")
+
+    _guard_url(url)
 
     check_quota(username, "summarize")
     record_usage(username, "summarize")
@@ -206,13 +251,14 @@ def summarize_url(request: Request, url: str):
     except HTTPException:
         raise
     except Exception as e:
+        log.warning("Summarize failed for %s: %s", url, e)
         raise HTTPException(status_code=400, detail=f"Failed to fetch URL: {e}")
 
 
 # ---------------------------------------------------------------- analytics
 
 @router.get("/analytics")
-def analytics(limit: int = 15, source: str | None = None):
+def analytics(limit: int = Query(15, ge=1, le=100), source: str | None = None):
     with get_db() as conn:
         source_counts = conn.execute("""
             SELECT ds.source_name, COUNT(*) AS count

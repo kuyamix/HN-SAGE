@@ -4,7 +4,7 @@ import time
 import logging
 import requests
 from datetime import datetime
-
+from src.config import COMMENTS_PER_STORY   
 from src.ingest.sources.base import RawDoc, RawComment
 from src.ingest.orchestrator import html_to_text, ingest_docs
 
@@ -60,7 +60,7 @@ class LobstersAdapter:
                 published_at=int(dt.timestamp()),
                 text=html_to_text(s.get("description", "")),
                 extra={"tags": s.get("tags", [])},
-                comments=comments[:5],
+                comments=comments[:COMMENTS_PER_STORY],
             )
         except Exception as e:
             log.warning(f"Failed to fetch Lobsters doc {native_id}: {e}")

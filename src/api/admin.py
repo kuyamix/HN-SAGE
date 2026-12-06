@@ -1,4 +1,5 @@
 # src/api/admin.py
+import logging
 import secrets
 import time
 from pathlib import Path
@@ -8,15 +9,20 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from src.api.auth import current_user, require_admin
-from src.config import PUBLIC_BASE_URL
+from src.config import INGEST_LIMIT, PUBLIC_BASE_URL
 from src.core import mailer
 from src.core.retrieval import init_retrieval
 from src.db import get_db
 
 router = APIRouter()
+log = logging.getLogger("api.admin")
 
 STATIC_DIR = Path(__file__).resolve().parent.parent.parent / "static"
 templates = Jinja2Templates(directory=STATIC_DIR)
+
+# 300 HN stories maps onto roughly 42 Lobsters stories, mirroring the ratio the
+# retrieval evaluation was run against.
+LOBSTERS_RATIO = 7
 
 
 # ---------------------------------------------------------------- page
@@ -126,7 +132,6 @@ def set_role(username: str, role: str, admin: str = Depends(require_admin)):
                 )
 
         conn.execute("UPDATE users SET role = ? WHERE username = ?", (role, username))
-        conn.commit()
 
     return {"ok": True}
 
@@ -153,7 +158,6 @@ def delete_user(username: str, admin: str = Depends(require_admin)):
                 )
 
         conn.execute("DELETE FROM users WHERE username = ?", (username,))
-        conn.commit()
 
     return {"ok": True}
 
@@ -198,7 +202,6 @@ def approve_request(req_id: int, admin: str = Depends(require_admin)):
             "decided_by = ?, invite_token = ? WHERE id = ?",
             (int(time.time()), admin, token, req_id),
         )
-        conn.commit()
 
     url = f"{PUBLIC_BASE_URL}/register?invite={token}"
     sent = mailer.send_invite_email(req["email"], url) if mailer.smtp_configured() else False
@@ -223,7 +226,6 @@ def reject_request(req_id: int, admin: str = Depends(require_admin)):
             "decided_by = ? WHERE id = ?",
             (int(time.time()), admin, req_id),
         )
-        conn.commit()
 
     return {"ok": True}
 
@@ -267,7 +269,6 @@ def mint_invites(count: int = 1, admin: str = Depends(require_admin)):
                 (token, admin, int(time.time())),
             )
             tokens.append(token)
-        conn.commit()
 
     return {
         "ok": True,
@@ -283,7 +284,6 @@ def revoke_invite(token: str, _: str = Depends(require_admin)):
         cur = conn.execute(
             "DELETE FROM invites WHERE token = ? AND used_at IS NULL", (token,)
         )
-        conn.commit()
 
     if cur.rowcount == 0:
         raise HTTPException(status_code=404, detail="Invite not found or already used")
@@ -343,20 +343,40 @@ def trigger_ingest(background: BackgroundTasks, _: str = Depends(require_admin))
     from src.ingest.sources.lobsters import run_lobsters_ingest
 
     def job():
+        lobsters_limit = max(INGEST_LIMIT // LOBSTERS_RATIO, 5)
         try:
-            run_hn_ingest(10)
-            run_lobsters_ingest(5)
+            log.info(
+                "Manual ingestion started: %d HN, %d Lobsters.",
+                INGEST_LIMIT, lobsters_limit,
+            )
+            hn = run_hn_ingest(INGEST_LIMIT)
+            lob = run_lobsters_ingest(lobsters_limit)
+            log.info("Manual ingestion fetched %d HN and %d Lobsters stories.", hn, lob)
             init_retrieval()
+            log.info("Retrieval index reloaded after manual ingestion.")
         except Exception:
-            pass
+            log.exception("Manual ingestion failed")
 
     background.add_task(job)
-    return {"ok": True, "message": "Ingestion started in the background."}
+    return {
+        "ok": True,
+        "message": (
+            f"Ingestion started in the background ({INGEST_LIMIT} HN, "
+            f"{max(INGEST_LIMIT // LOBSTERS_RATIO, 5)} Lobsters). "
+            "This takes several minutes."
+        ),
+    }
 
 
 @router.post("/api/admin/etl")
 def trigger_etl(background: BackgroundTasks, _: str = Depends(require_admin)):
     from src.scripts.etl import run_etl
 
-    background.add_task(run_etl)
+    def job():
+        try:
+            run_etl()
+        except Exception:
+            log.exception("ETL failed")
+
+    background.add_task(job)
     return {"ok": True, "message": "ETL started in the background."}
