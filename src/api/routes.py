@@ -4,18 +4,18 @@ import json
 
 import requests
 from bs4 import BeautifulSoup
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from pypdf import PdfReader
 
+from src.api.auth import current_user
 from src.config import LLM_MODEL, LLM_PROVIDER, OLLAMA_MODEL, RETRIEVAL_MODE
 from src.core import llm, retrieval
+from src.core.quotas import LIMITS, check_quota, record_usage, snapshot
 from src.db import get_db
 
 router = APIRouter()
 
-# Browser-like headers for sites that inspect requests before serving content.
-# TLS fingerprinting still requires curl_cffi (see _fetch_url).
 BROWSER_HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -29,7 +29,6 @@ BROWSER_HEADERS = {
 
 
 def _fetch_url(url: str):
-    """Fetch a URL with a Chrome-like TLS fingerprint when curl_cffi is installed."""
     try:
         from curl_cffi import requests as cffi
 
@@ -60,14 +59,34 @@ def health():
         "chunk_rows": n_chunks,
         "llm_model": f"{LLM_PROVIDER}/{active_model}",
         "source_counts": source_counts,
+        "limits": LIMITS,
     }
+
+
+# ---------------------------------------------------------------- quota
+
+@router.get("/api/quota")
+def quota(request: Request):
+    username = current_user(request)
+    if not username:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    with get_db() as conn:
+        ask_series = conn.execute(
+            "SELECT COUNT(*) AS c FROM usage_events "
+            "WHERE username = ? AND created_at >= strftime('%s','now','-23 hours')",
+            (username,),
+        ).fetchone()
+
+    data = snapshot(username)
+    data["recent_hourly_activity"] = ask_series["c"] if ask_series else 0
+    return data
 
 
 # ---------------------------------------------------------------- stories
 
 @router.get("/stories")
 def get_stories(limit: int = 100):
-    """Recent stories from all sources, balanced so no single source dominates."""
     with get_db() as conn:
         half = max(limit // 2, 1)
 
@@ -109,7 +128,15 @@ def search(q: str, k: int = Query(10, ge=1, le=30)):
 
 
 @router.get("/ask/stream")
-def ask_stream(q: str, k: int = Query(8, ge=1, le=30)):
+def ask_stream(request: Request, q: str, k: int = Query(8, ge=1, le=30)):
+    username = current_user(request)
+    if not username:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    # Quota is checked before any embedding or generation work happens.
+    check_quota(username, "ask")
+    record_usage(username, "ask")
+
     hits = retrieval.hybrid_search(q, k=k)
     return StreamingResponse(
         llm.stream_llm_response(q, hits), media_type="application/x-ndjson"
@@ -119,8 +146,14 @@ def ask_stream(q: str, k: int = Query(8, ge=1, le=30)):
 # ---------------------------------------------------------------- summarizer
 
 @router.get("/summarize")
-def summarize_url(url: str):
-    """Fetch a URL (HTML or PDF) and stream an AI summary."""
+def summarize_url(request: Request, url: str):
+    username = current_user(request)
+    if not username:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    check_quota(username, "summarize")
+    record_usage(username, "summarize")
+
     try:
         res = _fetch_url(url)
 
@@ -180,7 +213,6 @@ def summarize_url(url: str):
 
 @router.get("/analytics")
 def analytics(limit: int = 15, source: str | None = None):
-    """Warehouse aggregates plus a filterable fact-table explorer."""
     with get_db() as conn:
         source_counts = conn.execute("""
             SELECT ds.source_name, COUNT(*) AS count

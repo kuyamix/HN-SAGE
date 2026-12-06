@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Admin | HN-Sage</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    .admin-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 28px; }
+    .stat-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+    .stat-card .label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; margin-bottom: 6px; }
+    .stat-card .value { font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .section { margin-bottom: 32px; }
+    .section-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .section-head h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0; font-weight: 600; }
+    .btn-row { display: flex; gap: 8px; align-items: center; }
+    .btn-danger { padding: 6px 12px; font-size: 0.78rem; font-family: inherit; background: transparent; border: 1px solid var(--error-border); color: var(--error-text); border-radius: var(--radius); cursor: pointer; }
+    .btn-danger:hover { background: var(--error-bg); }
+    .btn-small { padding: 6px 12px; font-size: 0.78rem; font-family: inherit; background: var(--card-bg); border: 1px solid var(--border); color: var(--text); border-radius: var(--radius); cursor: pointer; }
+    .btn-small:hover { background: var(--border); }
+    .role-pill { font-size: 0.68rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .role-pill.admin { background: rgba(255,102,0,0.14); color: #c2410c; }
+    .role-pill.member { background: var(--border); color: var(--muted); }
+    code.token { font-family: ui-monospace, monospace; font-size: 0.78rem; color: var(--muted); word-break: break-all; }
+    .empty { padding: 24px; text-align: center; color: var(--muted); font-size: 0.85rem; }
+    #toast { position: fixed; bottom: 24px; right: 24px; padding: 12px 18px; border-radius: var(--radius); background: var(--text); color: var(--bg); font-size: 0.85rem; font-weight: 500; opacity: 0; transform: translateY(8px); transition: opacity 0.2s, transform 0.2s; pointer-events: none; }
+    #toast.show { opacity: 1; transform: translateY(0); }
+    @media (max-width: 800px) { .admin-grid { grid-template-columns: repeat(2, 1fr); } }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="brand-icon"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+      <h1>HN-Sage <span style="color:var(--muted);font-weight:500;">/ Admin</span></h1>
+    </div>
+    <div style="display:flex;gap:16px;align-items:center;">
+      <a href="/" class="btn-logout">Back to app</a>
+      <a href="/logout" class="btn-logout">Sign Out</a>
+    </div>
+  </header>
+  <p class="subtitle">Signed in as <strong>{{ username }}</strong>.</p>
+
+  <div class="admin-grid" id="stats"></div>
+
+  <div class="section">
+    <div class="section-head"><h2>Access Requests</h2></div>
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Email</th>
+            <th>Requested</th>
+            <th>Status</th>
+            <th style="text-align:right;">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="requests-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-head"><h2>Users</h2></div>
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Username</th>
+            <th>Role</th>
+            <th>Created</th>
+            <th style="text-align:right;">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="users-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-head">
+      <h2>Invites</h2>
+      <div class="btn-row">
+        <button class="btn-small" id="mint-1">Mint 1</button>
+        <button class="btn-small" id="mint-5">Mint 5</button>
+      </div>
+    </div>
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Invite URL</th>
+            <th>Email</th>
+            <th>Status</th>
+            <th>Used by</th>
+            <th style="text-align:right;">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="invites-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-head">
+      <h2>AI Usage</h2>
+      <div class="btn-row">
+        <select id="usage-days" class="btn-small">
+          <option value="7">Last 7 days</option>
+          <option value="14">Last 14 days</option>
+          <option value="30">Last 30 days</option>
+        </select>
+      </div>
+    </div>
+    <div class="dashboard-grid">
+      <div class="chart-card">
+        <h3>Calls per User</h3>
+        <canvas id="usageUserChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>Calls per Day</h3>
+        <canvas id="usageDayChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-head"><h2>Maintenance</h2></div>
+    <div class="btn-row">
+      <button class="btn-small" id="run-ingest">Run ingestion now</button>
+      <button class="btn-small" id="run-etl">Rebuild warehouse (ETL)</button>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    const API = "/api/admin";
+
+    function toast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove("show"), 2800);
+    }
+
+    async function api(path, options = {}) {
+      const res = await fetch(API + path, {
+        headers: { "Content-Type": "application/json" },
+        ...options,
+      });
+      if (!res.ok) {
+        let detail = `HTTP ${res.status}`;
+        try { detail = (await res.json()).detail || detail; } catch {}
+        throw new Error(detail);
+      }
+      return res.json();
+    }
+
+    function fmtDate(ts) {
+      if (!ts) return "—";
+      return new Date(ts * 1000).toLocaleDateString(undefined, {
+        year: "numeric", month: "short", day: "numeric",
+      });
+    }
+
+    function esc(s) {
+      const d = document.createElement("div");
+      d.textContent = s == null ? "" : String(s);
+      return d.innerHTML;
+    }
+
+    async function loadStats() {
+      const o = await api("/overview");
+      const cards = [
+        ["Stories", o.stories],
+        ["Chunks", o.chunks],
+        ["Users", o.users],
+        ["Pending requests", o.requests_pending],
+        ["AI calls (24h)", o.ai_calls_24h],
+      ];
+      document.getElementById("stats").innerHTML = cards.map(([label, value]) => `
+        <div class="stat-card">
+          <div class="label">${label}</div>
+          <div class="value">${Number(value).toLocaleString()}</div>
+        </div>
+      `).join("");
+    }
+
+    async function loadRequests() {
+      const requests = await api("/requests");
+      const body = document.getElementById("requests-body");
+
+      if (!requests.length) {
+        body.innerHTML = '<tr><td colspan="4" class="empty">No access requests.</td></tr>';
+        return;
+      }
+
+      body.innerHTML = requests.map((r) => {
+        const pending = r.status === "pending";
+        const pill = r.status === "pending" ? "admin" : "member";
+        const copyUrl = r.invite_token
+          ? `${location.origin}/register?invite=${r.invite_token}`
+          : "";
+        return `
+          <tr>
+            <td style="font-weight:500;">${esc(r.email)}</td>
+            <td style="color:var(--muted);">${fmtDate(r.created_at)}</td>
+            <td><span class="role-pill ${pill}">${r.status}</span></td>
+            <td style="text-align:right;">
+              ${pending ? `
+                <button class="btn-small" data-approve="${r.id}">Approve</button>
+                <button class="btn-danger" data-reject="${r.id}">Reject</button>
+              ` : ""}
+              ${copyUrl ? `<button class="btn-small" data-copy="${esc(copyUrl)}">Copy link</button>` : ""}
+            </td>
+          </tr>`;
+      }).join("");
+
+      body.querySelectorAll("[data-approve]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          try {
+            const res = await api(`/requests/${btn.dataset.approve}/approve`, { method: "POST" });
+            toast(res.email_sent
+              ? `Approved — invite emailed to ${res.email}`
+              : `Approved — copy the link for ${res.email}`);
+            loadRequests();
+            loadInvites();
+            loadStats();
+          } catch (e) { toast(e.message); }
+        });
+      });
+
+      body.querySelectorAll("[data-reject]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          try {
+            await api(`/requests/${btn.dataset.reject}/reject`, { method: "POST" });
+            toast("Request rejected");
+            loadRequests();
+            loadStats();
+          } catch (e) { toast(e.message); }
+        });
+      });
+
+      body.querySelectorAll("[data-copy]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(btn.dataset.copy);
+            toast("Link copied");
+          } catch { toast("Copy failed"); }
+        });
+      });
+    }
+
+    async function loadUsers() {
+      const users = await api("/users");
+      const body = document.getElementById("users-body");
+
+      if (!users.length) {
+        body.innerHTML = '<tr><td colspan="4" class="empty">No users.</td></tr>';
+        return;
+      }
+
+      body.innerHTML = users.map((u) => {
+        const isAdmin = u.role === "admin";
+        return `
+          <tr>
+            <td style="font-weight:500;">${esc(u.username)}</td>
+            <td><span class="role-pill ${u.role}">${u.role}</span></td>
+            <td style="color:var(--muted);">${fmtDate(u.created_at)}</td>
+            <td style="text-align:right;">
+              <button class="btn-small" data-user="${esc(u.username)}" data-role="${isAdmin ? "member" : "admin"}">
+                ${isAdmin ? "Demote" : "Promote"}
+              </button>
+              <button class="btn-danger" data-delete="${esc(u.username)}">Delete</button>
+            </td>
+          </tr>`;
+      }).join("");
+
+      body.querySelectorAll("[data-user]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          try {
+            await api(`/users/${encodeURIComponent(btn.dataset.user)}?role=${btn.dataset.role}`, {
+              method: "PATCH",
+            });
+            toast("Role updated");
+            loadUsers();
+          } catch (e) { toast(e.message); }
+        });
+      });
+
+      body.querySelectorAll("[data-delete]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          if (!confirm(`Delete user "${btn.dataset.delete}"? This cannot be undone.`)) return;
+          try {
+            await api(`/users/${encodeURIComponent(btn.dataset.delete)}`, { method: "DELETE" });
+            toast("User deleted");
+            loadUsers();
+            loadStats();
+          } catch (e) { toast(e.message); }
+        });
+      });
+    }
+
+    async function loadInvites() {
+      const invites = await api("/invites");
+      const body = document.getElementById("invites-body");
+
+      if (!invites.length) {
+        body.innerHTML = '<tr><td colspan="5" class="empty">No invites minted yet.</td></tr>';
+        return;
+      }
+
+      body.innerHTML = invites.map((i) => {
+        const used = Boolean(i.used_at);
+        return `
+          <tr>
+            <td><code class="token">${esc(i.url)}</code></td>
+            <td style="color:var(--muted);">${esc(i.email || "—")}</td>
+            <td>${used
+              ? '<span class="role-pill member">used</span>'
+              : '<span class="role-pill admin">unused</span>'}</td>
+            <td style="color:var(--muted);">${esc(i.used_by || "—")}</td>
+            <td style="text-align:right;">
+              ${used
+                ? ""
+                : `<button class="btn-small" data-copy="${esc(i.url)}">Copy</button>
+                   <button class="btn-danger" data-revoke="${esc(i.token)}">Revoke</button>`}
+            </td>
+          </tr>`;
+      }).join("");
+
+      body.querySelectorAll("[data-copy]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(btn.dataset.copy);
+            toast("Link copied");
+          } catch { toast("Copy failed — select the text manually"); }
+        });
+      });
+
+      body.querySelectorAll("[data-revoke]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          try {
+            await api(`/invites/${encodeURIComponent(btn.dataset.revoke)}`, { method: "DELETE" });
+            toast("Invite revoked");
+            loadInvites();
+            loadStats();
+          } catch (e) { toast(e.message); }
+        });
+      });
+    }
+
+    let usageUserChart = null;
+    let usageDayChart = null;
+
+    async function loadUsage() {
+      const days = document.getElementById("usage-days").value || "7";
+      const data = await api(`/usage?days=${days}`);
+
+      if (usageUserChart) usageUserChart.destroy();
+      if (usageDayChart) usageDayChart.destroy();
+
+      Chart.defaults.color = getComputedStyle(document.body).getPropertyValue("--muted").trim();
+      Chart.defaults.font.family = "'Inter', sans-serif";
+
+      usageUserChart = new Chart(document.getElementById("usageUserChart"), {
+        type: "bar",
+        data: {
+          labels: data.per_user.map((u) => u.username),
+          datasets: [
+            {
+              label: "Ask AI",
+              data: data.per_user.map((u) => u.ask_calls),
+              backgroundColor: "#ff6600",
+              borderRadius: 4,
+            },
+            {
+              label: "Summarize",
+              data: data.per_user.map((u) => u.summarize_calls),
+              backgroundColor: "#3b82f6",
+              borderRadius: 4,
+            },
+          ],
+        },
+        options: {
+          indexAxis: "y",
+          scales: { x: { stacked: true }, y: { stacked: true } },
+        },
+      });
+
+      usageDayChart = new Chart(document.getElementById("usageDayChart"), {
+        type: "line",
+        data: {
+          labels: data.per_day.map((d) => d.day.slice(5)),
+          datasets: [
+            {
+              label: "AI calls",
+              data: data.per_day.map((d) => d.count),
+              borderColor: "#ff6600",
+              backgroundColor: "rgba(255,102,0,0.15)",
+              fill: true,
+              tension: 0.3,
+              pointRadius: 3,
+            },
+          ],
+        },
+        options: { plugins: { legend: { display: false } } },
+      });
+    }
+
+    document.getElementById("usage-days").addEventListener("change", () => {
+      loadUsage().catch((e) => toast(e.message));
+    });
+
+    async function mint(count) {
+      try {
+        await api(`/invites?count=${count}`, { method: "POST" });
+        toast(`Minted ${count} invite${count > 1 ? "s" : ""}`);
+        loadInvites();
+        loadStats();
+      } catch (e) { toast(e.message); }
+    }
+
+    document.getElementById("mint-1").addEventListener("click", () => mint(1));
+    document.getElementById("mint-5").addEventListener("click", () => mint(5));
+
+    document.getElementById("run-ingest").addEventListener("click", async () => {
+      try {
+        const r = await api("/ingest", { method: "POST" });
+        toast(r.message);
+      } catch (e) { toast(e.message); }
+    });
+
+    document.getElementById("run-etl").addEventListener("click", async () => {
+      try {
+        const r = await api("/etl", { method: "POST" });
+        toast(r.message);
+      } catch (e) { toast(e.message); }
+    });
+
+    Promise.all([loadStats(), loadRequests(), loadUsers(), loadInvites(), loadUsage()])
+      .catch((e) => toast(e.message));
+  </script>
+</body>
+</html>

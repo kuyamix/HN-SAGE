@@ -11,15 +11,13 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from passlib.context import CryptContext
 
-from src.api import auth
+from src.api import admin, auth
 from src.api.auth import require_login
 from src.api.routes import router as api_router
 from src.config import (
     ADMIN_PASSWORD,
     ADMIN_USERNAME,
     ALLOW_REGISTRATION,
-    DB_PATH,
-    INDEX_PATH,
     SESSION_SECRET,
 )
 from src.core.retrieval import init_retrieval
@@ -45,7 +43,6 @@ async def auto_ingest_loop():
             log.info("Background task: ingested %d HN, %d Lobsters.", hn_count, lob_count)
 
             await asyncio.to_thread(run_etl)
-
             init_retrieval()
             log.info("Background task: warehouse and index reloaded.")
 
@@ -61,10 +58,17 @@ def _seed_admin() -> None:
         try:
             user_count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
             if user_count > 0:
+                # Ensure the configured admin actually holds the admin role
+                conn.execute(
+                    "UPDATE users SET role = 'admin' WHERE username = ?",
+                    (ADMIN_USERNAME,),
+                )
+                conn.commit()
                 return
 
             conn.execute(
-                "INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)",
+                "INSERT INTO users (username, password_hash, created_at, role) "
+                "VALUES (?, ?, ?, 'admin')",
                 (ADMIN_USERNAME, pwd_context.hash(ADMIN_PASSWORD), int(time.time())),
             )
             conn.commit()
@@ -86,7 +90,6 @@ async def lifespan(app: FastAPI):
 
     _seed_admin()
 
-    # Surface insecure defaults before they reach production.
     if SESSION_SECRET.startswith("dev-only"):
         log.warning("SESSION_SECRET is using the insecure development default.")
     if not ALLOW_REGISTRATION:
@@ -125,18 +128,21 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# 1. Authentication routes: /login, /register, /logout
+# 1. Authentication: /login, /register, /logout
 app.include_router(auth.router)
 
-# 2. API routes: /health, /live, /stories, /search, /ask/stream, /summarize, /analytics
+# 2. Administration: /admin page and /api/admin/* endpoints
+app.include_router(admin.router)
+
+# 3. Application API: /health, /stories, /search, /ask/stream, /summarize, /analytics, /api/me
 app.include_router(api_router)
 
-# 3. Static assets, mounted under a prefix so they do not shadow "/"
+# 4. Static assets, mounted under a prefix so they cannot shadow "/"
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
-# 4. Protected application entrypoint
+# 5. Protected application entrypoint
 @app.get("/", response_class=FileResponse, dependencies=[Depends(require_login)])
 async def serve_index():
     return FileResponse(STATIC_DIR / "index.html")

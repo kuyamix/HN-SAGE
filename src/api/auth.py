@@ -30,6 +30,9 @@ templates = Jinja2Templates(directory=STATIC_DIR)
 SESSION_COOKIE = "session_token"
 SESSION_MAX_AGE = 86400  # 24 hours
 
+REQUEST_RATE_LIMIT = 3      # access requests
+REQUEST_RATE_WINDOW = 300   # per 5 minutes, per IP
+
 
 # ------------------------------------------------------------------ session
 
@@ -42,6 +45,11 @@ def verify_session_token(token: str):
         return serializer.loads(token, max_age=SESSION_MAX_AGE).get("user")
     except (SignatureExpired, BadTimeSignature):
         return None
+
+
+def current_user(request: Request) -> str | None:
+    token = request.cookies.get(SESSION_COOKIE)
+    return verify_session_token(token) if token else None
 
 
 def _cookie_is_secure(request: Request) -> bool:
@@ -68,19 +76,14 @@ def _set_session_cookie(response, token: str, request: Request) -> None:
 
 # ------------------------------------------------------------------ invites
 
-def _invite_is_valid(token: str) -> bool:
-    """True if the token exists and has not been consumed."""
+def _invite_record(token: str):
     if not token:
-        return False
+        return None
     with get_db() as conn:
-        row = conn.execute(
-            "SELECT used_at FROM invites WHERE token = ?", (token,)
-        ).fetchone()
-    return bool(row) and row["used_at"] is None
+        return conn.execute("SELECT * FROM invites WHERE token = ?", (token,)).fetchone()
 
 
 def _consume_invite(conn, token: str, username: str) -> bool:
-    """Atomically mark an invite used. Returns False if it was already taken."""
     cur = conn.execute(
         "UPDATE invites SET used_at = ?, used_by = ? WHERE token = ? AND used_at IS NULL",
         (int(time.time()), username, token),
@@ -107,12 +110,13 @@ def _render(
             "allow_registration": ALLOW_REGISTRATION,
             "invite_token": invite_token,
             "require_key": require_key,
+            "require_email": bool(invite_token),
             "error": error,
         },
     )
 
 
-# ------------------------------------------------------------------ routes
+# ------------------------------------------------------------------ auth routes
 
 @router.get("/login", response_class=HTMLResponse)
 async def login_page(request: Request):
@@ -136,12 +140,71 @@ async def login(request: Request, username: str = Form(...), password: str = For
     return response
 
 
+@router.get("/logout")
+async def logout(request: Request):
+    response = RedirectResponse(url="/login", status_code=303)
+    response.delete_cookie(SESSION_COOKIE, secure=_cookie_is_secure(request))
+    return response
+
+
+# ------------------------------------------------------------------ access requests
+
+@router.get("/request-invite", response_class=HTMLResponse)
+async def request_page(request: Request):
+    return templates.TemplateResponse(
+        request,
+        "request_access.html",
+        {"request": request, "sent": False, "error": None, "submitted_email": ""},
+    )
+
+
+@router.post("/request-invite")
+async def request_invite(request: Request, email: str = Form(...)):
+    check_rate_limit(request, "request-invite", REQUEST_RATE_LIMIT, REQUEST_RATE_WINDOW)
+
+    raw_email = email
+    email = email.strip().lower()
+
+    def _fail(msg: str):
+        return templates.TemplateResponse(
+            request,
+            "request_access.html",
+            {"request": request, "sent": False, "error": msg, "submitted_email": raw_email},
+        )
+
+    if "@" not in email or "." not in email.split("@")[-1]:
+        return _fail("Please enter a valid email address.")
+
+    with get_db() as conn:
+        existing = conn.execute(
+            "SELECT id, status FROM invite_requests WHERE email = ? ORDER BY id DESC LIMIT 1",
+            (email,),
+        ).fetchone()
+
+        if not existing or existing["status"] == "rejected":
+            conn.execute(
+                "INSERT INTO invite_requests (email, status, created_at) VALUES (?, 'pending', ?)",
+                (email, int(time.time())),
+            )
+            conn.commit()
+
+    # Always the same response: never reveal whether an address was already requested.
+    return templates.TemplateResponse(
+        request,
+        "request_access.html",
+        {"request": request, "sent": True, "error": None, "submitted_email": email},
+    )
+
+
+# ------------------------------------------------------------------ registration
+
 @router.get("/register", response_class=HTMLResponse)
 async def register_page(request: Request, invite: str = ""):
     invite = invite.strip()
 
     if invite:
-        if _invite_is_valid(invite):
+        record = _invite_record(invite)
+        if record and record["used_at"] is None:
             return _render(request, is_register=True, invite_token=invite)
         return _render(
             request,
@@ -161,10 +224,12 @@ async def register(
     request: Request,
     username: str = Form(...),
     password: str = Form(...),
+    email: str = Form(""),
     registration_key: str = Form(""),
     invite_token: str = Form(""),
 ):
     invite_token = invite_token.strip()
+    email = email.strip().lower()
 
     if not invite_token and not ALLOW_REGISTRATION:
         raise HTTPException(status_code=403, detail="Registration is disabled.")
@@ -172,15 +237,10 @@ async def register(
     check_rate_limit(request, "register", LOGIN_RATE_LIMIT, LOGIN_RATE_WINDOW)
 
     def fail(msg: str):
-        # Preserve the invite context so the user can correct and retry
         return _render(
-            request,
-            is_register=True,
-            error=msg,
-            invite_token=invite_token or None,
+            request, is_register=True, error=msg, invite_token=invite_token or None
         )
 
-    # Path A: invite link. Path B: shared registration key.
     if not invite_token:
         if not secrets.compare_digest(registration_key, REGISTRATION_KEY):
             return fail("Invalid registration key.")
@@ -198,15 +258,24 @@ async def register(
             ).fetchone():
                 return fail("That username is already taken.")
 
-            # Consume the invite in the same transaction as the user insert.
-            # If the insert raises, the transaction rolls back and the invite
-            # is NOT burned.
             if invite_token:
+                inv = conn.execute(
+                    "SELECT * FROM invites WHERE token = ?", (invite_token,)
+                ).fetchone()
+
+                if not inv or inv["used_at"] is not None:
+                    return fail("That invite link is invalid or has already been used.")
+
+                bound = (inv["email"] or "").lower()
+                if bound and bound != email:
+                    return fail("This invitation was issued to a different email address.")
+
                 if not _consume_invite(conn, invite_token, username):
                     return fail("That invite link is invalid or has already been used.")
 
             conn.execute(
-                "INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)",
+                "INSERT INTO users (username, password_hash, created_at, role) "
+                "VALUES (?, ?, ?, 'member')",
                 (username, pwd_context.hash(password), int(time.time())),
             )
             conn.commit()
@@ -218,15 +287,25 @@ async def register(
     return response
 
 
-@router.get("/logout")
-async def logout(request: Request):
-    response = RedirectResponse(url="/login", status_code=303)
-    response.delete_cookie(SESSION_COOKIE, secure=_cookie_is_secure(request))
-    return response
-
+# ------------------------------------------------------------------ dependencies
 
 async def require_login(request: Request):
-    token = request.cookies.get(SESSION_COOKIE)
-    if not token or not verify_session_token(token):
+    if not current_user(request):
         raise HTTPException(status_code=307, headers={"Location": "/login"})
     return True
+
+
+async def require_admin(request: Request) -> str:
+    username = current_user(request)
+    if not username:
+        raise HTTPException(status_code=307, headers={"Location": "/login"})
+
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT role FROM users WHERE username = ?", (username,)
+        ).fetchone()
+
+    if not row or row["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Administrator access required")
+
+    return username

@@ -21,6 +21,7 @@ const visited = new Set(JSON.parse(localStorage.getItem("hn_visited") || "[]"));
 const listContainer = document.getElementById("list");
 const updatedEl = document.getElementById("updated");
 const statusEl = document.getElementById("backend-status");
+const quotaEl = document.getElementById("quota-status");
 const searchInput = document.getElementById("search");
 const searchContainer = document.getElementById("search-container");
 const summarizeContainer = document.getElementById("summarize-container");
@@ -36,6 +37,20 @@ const btnSemantic = document.getElementById("mode-semantic");
 const btnAsk = document.getElementById("mode-ask");
 const btnAnalytics = document.getElementById("mode-analytics");
 const shortcutsEl = document.getElementById("shortcuts");
+
+// Reveal the admin link for administrators only. The server enforces the real
+// access check; this is purely cosmetic.
+(async () => {
+  try {
+    const res = await fetch("/api/me");
+    if (!res.ok) return;
+    const me = await res.json();
+    const link = document.getElementById("admin-link");
+    if (link && me.role === "admin") link.style.display = "inline";
+  } catch {
+    /* not signed in — the login redirect handles it */
+  }
+})();
 
 // ---------- Helpers ----------
 function el(tag, attrs = {}, text = "") {
@@ -53,7 +68,11 @@ function setText(id, value) {
 }
 
 function getDomain(url) {
-  try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; }
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
 }
 
 function timeAgo(unixSeconds) {
@@ -64,16 +83,31 @@ function timeAgo(unixSeconds) {
   if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
   if (diff < 604800) return `${Math.floor(diff / 86400)}d ago`;
   return new Date(unixSeconds * 1000).toLocaleDateString(undefined, {
-    year: "numeric", month: "short", day: "numeric",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
   });
 }
 
-function plural(n, word) { return `${n} ${word}${n === 1 ? "" : "s"}`; }
+function plural(n, word) {
+  return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
 
 function markVisited(id) {
   if (!id) return;
   visited.add(id);
   localStorage.setItem("hn_visited", JSON.stringify([...visited]));
+}
+
+async function readError(res) {
+  let detail = `Server returned ${res.status}`;
+  try {
+    const j = await res.json();
+    if (j && j.detail) detail = j.detail;
+  } catch {
+    /* response was not JSON */
+  }
+  return detail;
 }
 
 // ---------- URL persistence ----------
@@ -120,17 +154,47 @@ async function checkBackend() {
   }
 }
 
+// ---------- Quota ----------
+async function refreshQuota() {
+  if (!quotaEl) return;
+  try {
+    const res = await fetch("/api/quota");
+    if (!res.ok) return;
+    const q = await res.json();
+
+    if (q.exempt) {
+      quotaEl.textContent = "AI: unlimited (admin)";
+      quotaEl.style.color = "var(--faint)";
+      return;
+    }
+
+    quotaEl.textContent =
+      `AI today: ${q.ask.used}/${q.ask.limit} ask · ` +
+      `${q.summarize.used}/${q.summarize.limit} summarize`;
+
+    const exhausted =
+      q.ask.used >= q.ask.limit || q.summarize.used >= q.summarize.limit;
+    quotaEl.style.color = exhausted ? "var(--error-text)" : "var(--faint)";
+  } catch {
+    /* non-fatal */
+  }
+}
+
 // ---------- Rendering ----------
 function renderSkeleton() {
   listContainer.innerHTML = "";
   for (let i = 0; i < 5; i++) {
     const row = el("div", { class: "story" });
-    row.appendChild(el("div", {
-      style: `width:${50 + Math.random() * 40}%;height:20px;background:var(--border);border-radius:4px;margin-bottom:10px;`,
-    }));
-    row.appendChild(el("div", {
-      style: "width:35%;height:14px;background:var(--border);border-radius:4px;",
-    }));
+    row.appendChild(
+      el("div", {
+        style: `width:${50 + Math.random() * 40}%;height:20px;background:var(--border);border-radius:4px;margin-bottom:10px;`,
+      })
+    );
+    row.appendChild(
+      el("div", {
+        style: "width:35%;height:14px;background:var(--border);border-radius:4px;",
+      })
+    );
     listContainer.appendChild(row);
   }
 }
@@ -251,7 +315,7 @@ async function runAskStreaming(query) {
   let sources = [];
   try {
     const res = await fetch(`${LOCAL_API}/ask/stream?q=${encodeURIComponent(query)}`);
-    if (!res.ok) throw new Error(`Server returned ${res.status}`);
+    if (!res.ok) throw new Error(await readError(res));
 
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
@@ -296,6 +360,7 @@ async function runAskStreaming(query) {
 
   updatedEl.textContent = `Generated at ${new Date().toLocaleTimeString()}`;
   updatedEl.style.color = "";
+  refreshQuota();
 }
 
 function applyFilter() {
@@ -324,7 +389,7 @@ async function runSemantic(q) {
   renderLoading("Searching by meaning…");
   try {
     const res = await fetch(`${LOCAL_API}/search?q=${encodeURIComponent(q)}&k=10`);
-    if (!res.ok) throw new Error(`Server returned ${res.status}`);
+    if (!res.ok) throw new Error(await readError(res));
     const hits = await res.json();
 
     if (!hits.length) {
@@ -358,7 +423,7 @@ async function loadAnalytics() {
     if (analyticsSource) url.searchParams.append("source", analyticsSource);
 
     const res = await fetch(url.toString());
-    if (!res.ok) throw new Error(`Server returned ${res.status}`);
+    if (!res.ok) throw new Error(await readError(res));
     const data = await res.json();
 
     listContainer.innerHTML = `
@@ -467,10 +532,7 @@ function setMode(mode) {
   btnAsk.setAttribute("aria-pressed", String(mode === "ask"));
   btnAnalytics.setAttribute("aria-pressed", String(mode === "analytics"));
 
-  // Search + "Generate Digest" row: visible in every mode except Analytics
   searchContainer.style.display = mode === "analytics" ? "none" : "flex";
-
-  // "Summarize URL" row: visible only in Ask AI mode
   summarizeContainer.style.display = mode === "ask" ? "flex" : "none";
 
   if (mode === "analytics") {
@@ -500,7 +562,6 @@ function setMode(mode) {
   searchInput.focus();
 }
 
-
 // ---------- Feed ----------
 async function loadStories(feed) {
   if (currentMode === "analytics") setMode("keyword");
@@ -514,7 +575,7 @@ async function loadStories(feed) {
 
   try {
     const res = await fetch(`${LOCAL_API}/stories?limit=100`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) throw new Error(await readError(res));
     let stories = await res.json();
 
     if (feed === "topstories") {
@@ -554,14 +615,7 @@ async function runSummarize(url) {
 
   try {
     const res = await fetch(`${LOCAL_API}/summarize?url=${encodeURIComponent(url)}`);
-    if (!res.ok) {
-      let detail = `Server returned ${res.status}`;
-      try {
-        const j = await res.json();
-        if (j.detail) detail = j.detail;
-      } catch {}
-      throw new Error(detail);
-    }
+    if (!res.ok) throw new Error(await readError(res));
 
     const answerBox = el("div", { class: "ai-answer" });
     const answerBody = el("div", { style: "white-space: pre-wrap;" });
@@ -603,6 +657,8 @@ async function runSummarize(url) {
   } catch (err) {
     renderError(err.message);
   }
+
+  refreshQuota();
 }
 
 // ---------- Wiring ----------
@@ -707,6 +763,7 @@ document.addEventListener("keydown", (e) => {
 readURL();
 renderSkeleton();
 checkBackend();
+refreshQuota();
 
 feedButtons.forEach((b) =>
   b.setAttribute("aria-pressed", b.dataset.feed === currentFeed.name ? "true" : "false")

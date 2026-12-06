@@ -19,7 +19,10 @@
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="brand-icon"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
       <h1>HN-Sage</h1>
     </div>
-    <a href="/logout" class="btn-logout">Sign Out</a>
+    <div style="display:flex; gap:16px; align-items:center;">
+      <a href="/admin" id="admin-link" class="btn-logout" style="display:none;">Admin</a>
+      <a href="/logout" class="btn-logout">Sign Out</a>
+    </div>
   </header>
   <p class="subtitle">Multi-source RAG engine for Hacker News and Lobsters. Press <kbd>?</kbd> for shortcuts.</p>
 
@@ -50,7 +53,6 @@
     </button>
   </div>
 
-  <!-- Source selector -->
   <div class="source-nav" id="source-filters" role="group" aria-label="Source filter">
     <div class="source-group">
       <button data-source="" aria-pressed="true">All Sources<span class="count" id="count-all"></span></button>
@@ -73,6 +75,7 @@
 
   <div class="footer">
     <span id="updated">—</span>
+    <span id="quota-status"></span>
     <span id="backend-status">Checking backend…</span>
   </div>
 

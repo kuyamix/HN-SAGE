@@ -4,8 +4,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-# Load .env from the project root, if present. Real environment variables
-# still take precedence (Render, Docker, CI).
+# Load .env from the project root if present. Real environment variables win.
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -40,28 +39,32 @@ RETRIEVAL_MODE = os.getenv("RETRIEVAL_MODE", "hybrid")
 MMR_LAMBDA = float(os.getenv("MMR_LAMBDA", "0.7"))
 
 # --- Session & access control ---
-SESSION_SECRET = os.getenv(
-    "SESSION_SECRET", "dev-only-insecure-session-secret-change-me"
-)
-
-# If empty, public registration is disabled entirely.
+SESSION_SECRET = os.getenv("SESSION_SECRET", "dev-only-insecure-session-secret-change-me")
 REGISTRATION_KEY = os.getenv("REGISTRATION_KEY", "")
 ALLOW_REGISTRATION = bool(REGISTRATION_KEY)
-
-# Cookie: "auto" derives secure flag from the request scheme.
 COOKIE_SECURE = os.getenv("COOKIE_SECURE", "auto").lower()
 
-# Rate limiting (in-memory, per client IP)
 LOGIN_RATE_LIMIT = int(os.getenv("LOGIN_RATE_LIMIT", "5"))
 LOGIN_RATE_WINDOW = int(os.getenv("LOGIN_RATE_WINDOW", "60"))
 
-# Seeded administrator (override in production)
 ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "admin")
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "admin123")
+
+PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "http://localhost:8000").rstrip("/")
+
+# --- Outbound email (optional) ---
+# Leave SMTP_HOST empty to disable sending; the admin panel then shows a
+# copyable invite link instead.
+SMTP_HOST = os.getenv("SMTP_HOST", "")
+SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
+SMTP_USER = os.getenv("SMTP_USER", "")
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
+SMTP_FROM = os.getenv("SMTP_FROM", "")
+SMTP_USE_TLS = os.getenv("SMTP_USE_TLS", "true").lower() in ("1", "true", "yes")
 
 # Deprecated: replaced by session auth. Kept for backward compatibility.
 SECRET_API_KEY = os.getenv("SECRET_API_KEY", "dev-key-123")
 
-# Public base URL, used when printing invite links from the CLI.
-PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "http://localhost:8000").rstrip("/")
-
+# --- Per-account AI quotas (rolling 24 hours) --------------------------------
+QUOTA_ASK_PER_DAY = int(os.getenv("QUOTA_ASK_PER_DAY", "50"))
+QUOTA_SUMMARIZE_PER_DAY = int(os.getenv("QUOTA_SUMMARIZE_PER_DAY", "30"))

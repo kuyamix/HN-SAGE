@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Request Access | HN-Sage</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; background: var(--bg); padding: 20px; }
+    .card { background: var(--card-bg); padding: 40px; border-radius: var(--radius); border: 1px solid var(--border); box-shadow: var(--shadow); width: 100%; max-width: 400px; }
+    .card h2 { margin: 0 0 8px; font-size: 1.25rem; text-align: center; letter-spacing: -0.02em; }
+    .card p.lead { margin: 0 0 24px; font-size: 0.85rem; color: var(--muted); text-align: center; line-height: 1.5; }
+    .form-group { margin-bottom: 20px; }
+    .form-group label { display: block; margin-bottom: 6px; font-weight: 500; font-size: 0.85rem; color: var(--muted); }
+    .form-group input { width: 100%; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--text); font-family: inherit; font-size: 0.9rem; }
+    .form-group input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255,102,0,0.15); }
+    .form-group button { width: 100%; padding: 12px; background: var(--accent); color: #fff; border: none; border-radius: var(--radius); font-weight: 600; cursor: pointer; font-size: 0.95rem; }
+    .form-group button:hover { background: var(--accent-hover); }
+    .error { color: var(--error-text); background: var(--error-bg); border: 1px solid var(--error-border); padding: 12px; border-radius: var(--radius); text-align: center; margin-bottom: 20px; font-size: 0.85rem; }
+    .success { color: var(--text); background: var(--ai-bg); border: 1px solid var(--ai-border); padding: 16px; border-radius: var(--radius); font-size: 0.9rem; line-height: 1.6; }
+    .back { display: block; text-align: center; margin-top: 20px; font-size: 0.85rem; color: var(--link); text-decoration: none; }
+    .back:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    {% if sent %}
+      <h2>Request received</h2>
+      <div class="success">
+        An administrator will review your request. If approved, an invitation
+        link will be sent to <strong>{{ submitted_email }}</strong>.
+      </div>
+      <a href="/login" class="back">Back to sign in</a>
+    {% else %}
+      <h2>Request access</h2>
+      <p class="lead">HN-Sage is invite-only. Enter your email and an administrator will review your request.</p>
+
+      {% if error %}
+        <div class="error">{{ error }}</div>
+      {% endif %}
+
+      <form action="/request-invite" method="post">
+        <div class="form-group">
+          <label for="email">Email address</label>
+          <input type="email" id="email" name="email" required
+                 autocomplete="email" placeholder="you@example.com"
+                 value="{{ submitted_email }}">
+        </div>
+        <div class="form-group">
+          <button type="submit">Request Access</button>
+        </div>
+      </form>
+      <a href="/login" class="back">Back to sign in</a>
+    {% endif %}
+  </div>
+</body>
+</html>
