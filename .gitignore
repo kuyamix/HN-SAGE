@@ -14,3 +14,6 @@ __pycache__/
 
 # Environment
 .env
+# Deployment snapshot artifacts
+seed/
+seed.tar.gz
