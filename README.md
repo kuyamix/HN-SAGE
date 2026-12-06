@@ -3,15 +3,16 @@
 
 **Turning Distributed Technology Discussions into Searchable, AI-Powered Knowledge**
 
+> **Live Deployment:** [HN-Sage](https://hn-sage-production.up.railway.app)  
+> Access is invitation-only. Submit an access request through `/request-invite` or use the credentials provided with the project submission.
+
 HN-Sage is a full-stack Retrieval-Augmented Generation (RAG) application that transforms discussions from **Hacker News** and **Lobsters** into a centralized, searchable knowledge base.
 
-The system combines multi-source data integration, hybrid information retrieval, and Large Language Model (LLM) inference to provide context-aware answers supported by references to original discussions.
+By combining multi-source data integration, hybrid information retrieval, and Large Language Model (LLM) inference, HN-Sage allows users to explore technical discussions and ask natural-language questions with answers grounded in retrieved source material.
 
-Unlike a basic AI chatbot that relies primarily on a model's pre-trained knowledge, HN-Sage retrieves relevant information from its indexed discussion database before generating a response.
+Beyond AI-powered search, the application incorporates an operational database, a Star Schema data warehouse, an ETL pipeline, an interactive analytics dashboard, session-based authentication, invitation management, usage quotas, and automated background processing.
 
-The application also incorporates an operational database, a Star Schema data warehouse, an ETL pipeline, an interactive analytics dashboard, session-based authentication, and automated background processing.
-
-HN-Sage supports local inference through **Ollama** and cloud inference through **DeepSeek** and compatible API providers.
+HN-Sage follows a local-first approach with support for local inference through **Ollama** and cloud inference through **DeepSeek** and compatible API providers.
 
 ---
 
@@ -41,37 +42,37 @@ HN-Sage supports local inference through **Ollama** and cloud inference through 
 
 Online technology communities generate substantial amounts of technical knowledge through discussions, questions, troubleshooting experiences, and shared discoveries.
 
-Platforms such as Hacker News and Lobsters contain valuable information, but their content is distributed across separate services. Finding relevant information often requires users to search multiple platforms and manually examine lengthy discussions.
+Platforms such as Hacker News and Lobsters contain valuable information, but their discussions are distributed across separate services. Finding relevant information often requires users to search multiple platforms and manually examine lengthy threads.
 
 Traditional keyword-based search also has limitations. A user may describe a problem differently from how it was originally discussed, making relevant information difficult to discover.
 
-Meanwhile, general-purpose LLMs can produce inaccurate or unsupported responses when they lack access to relevant source material.
+At the same time, general-purpose LLMs can generate inaccurate or unsupported responses when they lack access to relevant source material.
 
 ### 1.2 Proposed Solution
 
-HN-Sage addresses these challenges by combining multiple data sources, advanced retrieval techniques, and generative AI into one application.
+HN-Sage addresses these challenges by integrating multiple discussion sources, advanced retrieval techniques, and generative AI into one application.
 
-The system follows a structured pipeline:
+The system follows a structured processing pipeline:
 
 | Stage | Description |
 |---|---|
 | Data Integration | Collects discussions from Hacker News and Lobsters through source-specific adapters. |
-| Data Processing | Normalizes records, divides discussions into searchable chunks, and generates embeddings. |
+| Data Processing | Normalizes records, divides discussions into searchable passages, and generates embeddings. |
 | Information Retrieval | Combines semantic vector search and keyword-based retrieval. |
-| AI Generation | Supplies retrieved context to a configurable LLM to generate answers. |
+| AI Generation | Supplies retrieved context to a configurable LLM to generate responses. |
 | Data Analytics | Processes operational records through ETL into a Star Schema data warehouse. |
-| Presentation | Provides search, AI chat, discussion feeds, and analytical visualizations through a web interface. |
+| Presentation | Provides AI chat, search, discussion browsing, and analytical visualizations through a web interface. |
 
 ### 1.3 Project Objectives
 
 - Develop a centralized knowledge base for technology discussions.
 - Integrate heterogeneous external data sources using the Adapter Pattern.
 - Implement hybrid retrieval using FAISS and SQLite FTS5.
-- Apply RAG to generate answers grounded in retrieved source material.
+- Apply RAG to generate responses grounded in retrieved source material.
 - Support multiple LLM providers through a configurable interface.
 - Design an operational database and analytical data warehouse.
 - Implement an ETL pipeline and interactive analytics dashboard.
-- Develop a full-stack web application with authentication and API services.
+- Develop a full-stack web application with authentication and administrative functionality.
 - Evaluate retrieval performance using a predefined golden dataset.
 
 ---
@@ -84,18 +85,18 @@ The system follows a structured pipeline:
 |---|---|
 | Retrieval-Augmented Generation | Combines retrieved discussions with LLM generation to provide context-grounded responses. |
 | Hybrid Search | Combines dense vector retrieval and sparse keyword retrieval. |
-| Reciprocal Rank Fusion | Merges rankings from different retrieval methods into a unified result list. |
-| Maximal Marginal Relevance | Balances retrieval relevance and diversity to reduce redundant context. |
+| Reciprocal Rank Fusion | Combines rankings from different retrieval methods into a unified result list. |
+| Maximal Marginal Relevance | Balances relevance and diversity to reduce repetitive retrieval results. |
 | Provider Abstraction | Supports local Ollama inference and cloud-based compatible API providers. |
 | Streaming Generation | Progressively delivers AI responses using NDJSON. |
-| Source References | Provides links or references to the discussions used during answer generation. |
-| Article Summarization | Extracts content from HTML and PDF URLs for on-demand summarization. |
+| Source References | Provides links to the discussions used as supporting context. |
+| Article Summarization | Extracts and summarizes content from supported HTML and PDF URLs. |
 
 ### 2.2 Data Engineering and Advanced Database Systems
 
 - **Multi-Source Integration:** Retrieves discussion content from Hacker News and Lobsters.
 - **Adapter Pattern:** Normalizes source-specific records into a common internal structure.
-- **Passage-Level Processing:** Separates discussion content into searchable units.
+- **Passage-Level Processing:** Divides discussion content into searchable units.
 - **Incremental Ingestion:** Uses content hashing to identify changed records and avoid unnecessary re-embedding.
 - **Operational Database:** Stores application and discussion records using SQLite.
 - **Full-Text Search:** Uses SQLite FTS5 and synchronization triggers.
@@ -106,14 +107,15 @@ The system follows a structured pipeline:
 
 ### 2.3 Full-Stack Development and System Integration
 
-- **Web Application:** Provides authentication, discussion feeds, search, AI chat, and analytics.
+- **Web Application:** Provides authentication, discussion browsing, search, AI chat, and analytics.
 - **FastAPI Backend:** Handles application requests and coordinates backend services.
-- **Session Authentication:** Supports registration, login, and session verification.
+- **Session Authentication:** Supports invitation-gated registration, login, and session verification.
 - **Password Security:** Uses bcrypt password hashing and signed HTTP-only cookies.
-- **Live Feed:** Retrieves recent Hacker News content through the backend.
-- **Background Processing:** Periodically refreshes discussion sources, updates the warehouse, and reloads the retrieval index.
+- **Administration:** Provides invitation management, user roles, AI usage analytics, and maintenance operations.
+- **Usage Quotas:** Tracks and limits AI requests according to account-level allowances.
+- **Background Processing:** Periodically refreshes discussion sources, updates the warehouse, and maintains the retrieval index.
 - **Unified Application Serving:** FastAPI serves both the frontend and backend API.
-- **Interactive API Documentation:** Provides OpenAPI/Swagger documentation through `/docs`.
+- **API Documentation:** Provides interactive OpenAPI/Swagger documentation through `/docs`.
 
 ---
 
@@ -129,7 +131,7 @@ flowchart TB
 
     subgraph PRESENTATION["Presentation Layer"]
         WEB["Web Application<br/>HTML / CSS / JavaScript"]
-        FEATURES["Login | Search | AI Chat | Live Feed | Analytics"]
+        FEATURES["Authentication | Search | AI Chat | Analytics | Admin"]
         WEB --> FEATURES
     end
 
@@ -137,8 +139,10 @@ flowchart TB
         API["FastAPI Application"]
         AUTH["Authentication and Sessions"]
         ROUTES["API Routes"]
+        ADMIN["Administration Services"]
         API --> AUTH
         API --> ROUTES
+        API --> ADMIN
     end
 
     subgraph CORE["Core Application Services"]
@@ -173,6 +177,7 @@ flowchart TB
     ROUTES --> RET
     ROUTES --> LLM
     ROUTES --> ANALYTICS
+    ADMIN --> DB
 
     RET --> DB
     RET --> FAISS
@@ -192,8 +197,8 @@ flowchart TB
 
 | Layer | Main Components | Responsibility |
 |---|---|---|
-| Presentation | HTML, CSS, JavaScript | User interaction and visualization. |
-| Application | FastAPI, API routes, authentication | Request handling and application coordination. |
+| Presentation | HTML, CSS, JavaScript | User interaction and data visualization. |
+| Application | FastAPI, routes, authentication, administration | Request handling and application coordination. |
 | Integration | Hacker News and Lobsters adapters | External data retrieval and normalization. |
 | Processing | Ingestion orchestrator | Chunking, embedding, and index maintenance. |
 | Retrieval | FAISS, FTS5, RRF, MMR | Finding and ranking relevant information. |
@@ -371,6 +376,8 @@ The backend extracts text from supported HTML and PDF documents and passes the e
 
 The resulting summary is streamed back to the frontend.
 
+Requests are validated before fetching. Only HTTP and HTTPS schemes are accepted, and hosts resolving to private, loopback, or link-local address space are rejected to reduce the risk of server-side request forgery (SSRF).
+
 This extends the application beyond its indexed discussion database by allowing users to summarize individual external documents.
 
 ---
@@ -423,7 +430,7 @@ erDiagram
 
     DW_DIM_AUTHOR {
         int author_key PK
-        string author_name
+        string username
     }
 
     DW_DIM_TIME {
@@ -434,12 +441,13 @@ erDiagram
     }
 
     DW_FACT_STORIES {
-        int story_key PK
+        string story_id PK
         int source_key FK
         int author_key FK
         int time_key FK
+        string title
         int score
-        int comment_count
+        int num_comments
     }
 ```
 
@@ -491,16 +499,16 @@ Relevance is matched against expected titles, URLs, or retrieved passages.
 |---|---:|---:|---:|
 | Vector Only (FAISS) | 88.0% | 0.833 | 25.8 ms |
 | BM25 Only (FTS5) | 28.0% | 0.280 | 21.5 ms |
-| Hybrid, MMR λ = 1.0 | **92.0%** | **0.860** | 25.9 ms |
-| Hybrid, MMR λ = 0.7 | **92.0%** | **0.860** | 31.3 ms |
-| Hybrid, MMR λ = 0.5 | 88.0% | 0.833 | 32.0 ms |
-| Hybrid, MMR λ = 0.3 | 88.0% | 0.833 | 25.7 ms |
+| Hybrid, MMR lambda = 1.0 | **92.0%** | **0.860** | 25.9 ms |
+| Hybrid, MMR lambda = 0.7 | **92.0%** | **0.860** | 31.3 ms |
+| Hybrid, MMR lambda = 0.5 | 88.0% | 0.833 | 32.0 ms |
+| Hybrid, MMR lambda = 0.3 | 88.0% | 0.833 | 25.7 ms |
 
 ### 6.2 Results Analysis
 
 **Hybrid retrieval achieves the highest measured retrieval performance.**
 
-The hybrid configuration achieves 92% Recall@5, compared with 88% for vector-only retrieval. Combining semantic and keyword-based search improves the retrieval coverage for the tested queries.
+The hybrid configuration achieves 92% Recall@5, compared with 88% for vector-only retrieval. Combining semantic and keyword-based search improves retrieval coverage for the tested queries.
 
 **BM25 alone performs less effectively on this dataset.**
 
@@ -508,7 +516,7 @@ The BM25-only configuration achieves 28% Recall@5. This suggests that keyword ma
 
 **MMR introduces a relevance-diversity trade-off.**
 
-The default lambda of 0.7 maintains the hybrid configuration's measured Recall@5 and MRR, with an increase in average latency to 31.3 ms.
+The configuration using lambda 0.7 maintains the hybrid configuration's measured Recall@5 and MRR, with an increase in average latency to 31.3 ms.
 
 Lower lambda values show reduced retrieval metrics in this particular benchmark.
 
@@ -526,6 +534,10 @@ Run the evaluation script:
 python -m src.scripts.eval
 ```
 
+The evaluation harness loads the FAISS index directly. It therefore requires an already-ingested corpus. See [§8.7](#87-ingest-discussion-data).
+
+Each retrieval configuration is evaluated in an isolated subprocess.
+
 For additional details about the dataset, methodology, interpretation, and limitations, see:
 
 [`docs/evaluation.md`](docs/evaluation.md)
@@ -536,55 +548,72 @@ For additional details about the dataset, methodology, interpretation, and limit
 
 ```text
 HN-Sage/
-│
-├── data/                         # Generated local data (gitignored)
-│   ├── hn.db                     # Operational DB and warehouse
-│   └── hn.faiss                  # FAISS vector index
-│
-├── docs/                         # Supporting documentation
-│   └── evaluation.md             # Retrieval evaluation methodology
-│
-├── migrations/                   # Versioned SQL migrations
-│   ├── 000_init_v1.sql
-│   ├── 001_v2_schema.sql
-│   ├── 002_warehouse.sql
-│   └── 003_users.sql
-│
-├── src/
-│   ├── main.py                   # FastAPI entry point and background tasks
-│   ├── config.py                 # Environment configuration
-│   ├── db.py                     # Database connections and migrations
-│   │
-│   ├── api/
-│   │   ├── auth.py               # Authentication and session handling
-│   │   └── routes.py             # Application API endpoints
-│   │
-│   ├── core/
-│   │   ├── retrieval.py          # Hybrid search, RRF, and MMR
-│   │   └── llm.py                # LLM provider abstraction
-│   │
-│   ├── ingest/
-│   │   ├── orchestrator.py       # Chunking, embedding, and index maintenance
-│   │   └── sources/
-│   │       ├── base.py           # RawDoc, RawComment, SourceAdapter
-│   │       ├── hackernews.py     # Hacker News adapter
-│   │       └── lobsters.py       # Lobsters adapter
-│   │
-│   └── scripts/
-│       ├── etl.py                # Data warehouse ETL
-│       └── eval.py               # Retrieval evaluation
-│
-├── static/
-│   ├── index.html                # Main application interface
-│   ├── login.html                # Authentication interface
-│   ├── style.css                 # Application styling
-│   └── app.js                    # Frontend application logic
-│
-├── tests/
-│   └── test_system.py            # Unit and integration tests
-│
-├── requirements.txt
-└── README.md
+|
+|-- data/                       # Generated at runtime (gitignored)
+|   |-- hn.db                   # Operational DB and warehouse
+|   |-- hn.faiss                # FAISS index
+|   `-- ids.json                # Vector-to-record mapping
+|
+|-- docs/
+|   `-- evaluation.md           # Retrieval evaluation methodology
+|
+|-- migrations/                 # Versioned SQL migrations
+|   |-- 000_init_v1.sql
+|   |-- 001_v2_schema.sql
+|   |-- 002_warehouse.sql
+|   |-- 003_users.sql
+|   |-- 004_invites.sql
+|   |-- 005_users_role.sql
+|   |-- 006_invite_requests.sql
+|   `-- 007_usage.sql
+|
+|-- src/
+|   |-- main.py                 # FastAPI entry point and background tasks
+|   |-- config.py               # Environment configuration
+|   |-- db.py                   # Connections, path validation, migrations
+|   |
+|   |-- api/
+|   |   |-- auth.py             # Sessions, login, registration
+|   |   |-- admin.py            # Administration endpoints
+|   |   |-- ratelimit.py        # Per-IP fixed-window limiter
+|   |   `-- routes.py           # Application API endpoints
+|   |
+|   |-- core/
+|   |   |-- retrieval.py        # Hybrid search, RRF, and MMR
+|   |   |-- llm.py              # Provider-agnostic streaming LLM client
+|   |   |-- quotas.py           # Per-account AI quotas
+|   |   |-- mailer.py           # Optional SMTP invitation delivery
+|   |   `-- embedder.py         # Shared embedding model
+|   |
+|   |-- ingest/
+|   |   |-- orchestrator.py     # Chunking, embedding, index maintenance
+|   |   `-- sources/
+|   |       |-- base.py         # RawDoc, RawComment, SourceAdapter
+|   |       |-- hackernews.py   # Hacker News adapter
+|   |       `-- lobsters.py     # Lobsters adapter
+|   |
+|   `-- scripts/
+|       |-- etl.py              # Data warehouse ETL
+|       |-- eval.py             # Retrieval evaluation
+|       |-- invite.py           # CLI invitation management
+|       `-- admin_password.py   # Administrator credential reconciliation
+|
+|-- static/
+|   |-- index.html              # Main application interface
+|   |-- login.html              # Authentication interface
+|   |-- request_access.html     # Invitation request form
+|   |-- admin.html              # Administration dashboard
+|   |-- style.css               # Application styling
+|   `-- app.js                  # Frontend application logic
+|
+|-- tests/
+|   `-- test_system.py          # Unit and integration tests
+|
+|-- Dockerfile
+|-- .dockerignore
+|-- railway.json
+|-- requirements.txt
+`-- README.md
 ```
 
 ---
@@ -595,7 +624,7 @@ HN-Sage/
 
 Before running HN-Sage, install:
 
-- Python 3.10 or newer.
+- Python 3.11 or newer.
 - Git.
 - pip.
 - Ollama, if using local inference.
@@ -604,8 +633,8 @@ Before running HN-Sage, install:
 ### 8.2 Clone the Repository
 
 ```bash
-git clone <repository-url>
-cd HN-Sage
+git clone https://github.com/kuyamix/HN-SAGE.git
+cd HN-SAGE
 ```
 
 ### 8.3 Create a Virtual Environment
@@ -632,6 +661,8 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
+Dependency versions are pinned to improve reproducibility across development machines and deployments.
+
 ### 8.5 Configure Environment Variables
 
 Create a `.env` file in the project's root directory.
@@ -643,6 +674,7 @@ LLM_PROVIDER=ollama
 OLLAMA_MODEL=llama3.2
 
 SESSION_SECRET=replace-with-a-long-random-secret
+ADMIN_PASSWORD=replace-with-a-strong-password
 ```
 
 **Cloud inference configuration:**
@@ -654,7 +686,10 @@ LLM_BASE_URL=https://api.deepseek.com/v1
 LLM_MODEL=deepseek-chat
 
 SESSION_SECRET=replace-with-a-long-random-secret
+ADMIN_PASSWORD=replace-with-a-strong-password
 ```
+
+Local development uses the default paths under `data/`. Deployments override them to point to a mounted persistent volume; see [§8.10](#810-deployment).
 
 Do not commit `.env` files or expose API credentials in frontend code.
 
@@ -679,7 +714,11 @@ python -m src.ingest.sources.lobsters
 
 The ingestion process retrieves and processes discussions from the supported platforms.
 
+Each story can trigger multiple individual comment requests, so a full ingestion run may take several minutes.
+
 The `data/` directory and database schema are created automatically during initialization.
+
+Alternatively, ingestion can be triggered from the administration panel, which also reloads the retrieval index afterwards.
 
 ### 8.8 Start the Application
 
@@ -695,24 +734,124 @@ Interactive API documentation:
 
 `http://localhost:8000/docs`
 
-### 8.9 Default Administrator Account
+### 8.9 Administrator Account
 
-On first startup, the database is seeded with a default account:
+The administrator account is initialized using environment variables rather than a hardcoded password.
 
-| Field | Value |
+| Field | Source |
 |---|---|
-| Username | `admin` |
-| Password | `admin123` |
+| Username | `ADMIN_USERNAME` (default: `admin`) |
+| Password | `ADMIN_PASSWORD` (default: `admin123`) |
 
-Change the default password immediately or register another account through the login page.
+The configured administrator password is reconciled on every startup. If the stored password hash does not match the configured value, it is updated.
 
-If the database is empty, the application performs a small bootstrap ingestion and begins its scheduled background ingestion process.
+Changing `ADMIN_PASSWORD` and restarting the application is sufficient to rotate the administrator password.
+
+The application logs a warning if the default password is still in use. Never expose a public deployment with the default administrator password.
+
+To force credential reconciliation from a service console:
+
+```bash
+python -m src.scripts.admin_password
+```
+
+If the database is empty, the application performs a small bootstrap ingestion and then begins its scheduled hourly ingestion.
+
+### 8.10 Deployment
+
+HN-Sage is deployed as a single container with a persistent volume.
+
+The Docker image is defined in `Dockerfile`, while `railway.json` configures the Railway build process, health check, and restart behavior.
+
+**Deployment requirements:**
+
+| Requirement | Value |
+|---|---|
+| Build | `Dockerfile` (`python:3.11-slim`) |
+| Port | `$PORT` (default: `8080`) |
+| Volume mount | `/data` |
+| Replicas | Exactly 1 |
+| Health check | `GET /health` |
+| Health-check timeout | 300 seconds |
+
+**Why one replica?**
+
+The operational database is a SQLite file stored on a persistent volume. The deployment is designed around a single application instance and one mounted database volume.
+
+Additional replicas are not supported by this storage arrangement and may fail database path validation rather than silently writing to ephemeral storage.
+
+**Required environment variables:**
+
+```env
+LLM_PROVIDER=openai
+LLM_API_KEY=<provider-key>
+LLM_BASE_URL=https://api.deepseek.com/v1
+LLM_MODEL=deepseek-chat
+
+HN_DB=/data/hn.db
+HN_INDEX=/data/hn.faiss
+HN_IDS=/data/ids.json
+HF_HOME=/data/hf
+
+SESSION_SECRET=<48-byte-random-token>
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=<strong-password>
+PUBLIC_BASE_URL=https://<your-service>.up.railway.app
+COOKIE_SECURE=auto
+
+RETRIEVAL_MODE=hybrid
+MMR_LAMBDA=0.7
+INGEST_LIMIT=150
+COMMENTS_PER_STORY=10
+QUOTA_ASK_PER_DAY=50
+QUOTA_SUMMARIZE_PER_DAY=30
+```
+
+Leave `REGISTRATION_KEY` unset to keep public registration disabled and require administrator-issued invitations.
+
+**Persistent storage**
+
+The following paths are stored on the mounted volume:
+
+- `HN_DB`: SQLite database.
+- `HN_INDEX`: FAISS vector index.
+- `HN_IDS`: Ingested-ID cache.
+- `HF_HOME`: Embedding-model cache.
+
+This ensures that application data and the downloaded embedding model survive redeployments and restarts.
+
+If the persistent volume is missing, startup aborts with an explanatory error rather than silently writing to the container's ephemeral filesystem.
+
+**First-run sequence**
+
+1. Apply database migrations.
+2. Reconcile the administrator account.
+3. Bootstrap a small number of stories if the database is empty.
+4. Load the retrieval engine.
+5. Start the hourly background refresh loop.
+6. Perform bulk ingestion from the administration panel.
+7. Rebuild the data warehouse through the ETL operation.
+
+Bulk ingestion is available under:
+
+**Administration → Maintenance → Run ingestion now**
+
+After ingestion, run:
+
+**Rebuild warehouse (ETL)**
+
+**Operational notes**
+
+- Avoid restarting the container while an ingestion operation is in progress.
+- Keep `HF_HOME` on the persistent volume to avoid repeatedly downloading the embedding model.
+- Ingestion runs in the background and may take several minutes.
+- The application is designed to retain its indexed content between deployments.
 
 ---
 
 ## 9. Configuration
 
-HN-Sage uses environment variables to configure its inference provider, retrieval behavior, embedding model, ingestion limits, and session security.
+HN-Sage uses environment variables to configure its inference provider, retrieval behavior, embedding model, ingestion limits, authentication, and deployment settings.
 
 ### 9.1 Environment Variables
 
@@ -729,7 +868,31 @@ HN-Sage uses environment variables to configure its inference provider, retrieva
 | `MMR_LAMBDA` | `0.7` | Relevance/diversity balance. |
 | `INGEST_LIMIT` | `300` | Stories fetched per ingestion run. |
 | `COMMENTS_PER_STORY` | `10` | Maximum comments retained per story. |
+| `HN_COMMENT_DEPTH` | `1` | Comment reply depth fetched. |
+| `HN_DB` | `data/hn.db` | Operational database path. |
+| `HN_INDEX` | `data/hn.faiss` | FAISS index path. |
+| `HN_IDS` | `data/ids.json` | Ingested-ID cache path. |
+| `HF_HOME` | System default | Embedding-model cache directory. |
 | `SESSION_SECRET` | Development default | Secret used for signing session cookies. |
+| `ADMIN_USERNAME` | `admin` | Seeded administrator username. |
+| `ADMIN_PASSWORD` | `admin123` | Administrator password, reconciled at startup. |
+| `REGISTRATION_KEY` | Empty | If set, enables key-based public registration. |
+| `COOKIE_SECURE` | `auto` | `auto`, `true`, or `false` for the cookie Secure flag. |
+| `PUBLIC_BASE_URL` | `http://localhost:8000` | Origin used in invitation links. |
+| `QUOTA_ASK_PER_DAY` | `50` | Daily AI question allowance per member (`0` disables). |
+| `QUOTA_SUMMARIZE_PER_DAY` | `30` | Daily summarization allowance per member. |
+| `LOGIN_RATE_LIMIT` | `5` | Login attempts allowed per window. |
+| `LOGIN_RATE_WINDOW` | `60` | Rate-limit window in seconds. |
+| `SMTP_HOST` | Empty | SMTP host; empty disables email delivery. |
+| `SMTP_PORT` | `587` | SMTP port. |
+| `SMTP_USER` | Empty | SMTP username. |
+| `SMTP_PASSWORD` | Empty | SMTP password. |
+| `SMTP_FROM` | Empty | Sender address; falls back to `SMTP_USER`. |
+| `SMTP_USE_TLS` | `true` | Whether to negotiate STARTTLS. |
+
+Path and URL values tolerate one layer of surrounding quotes, allowing quoted environment values to be normalized.
+
+When SMTP is not configured, invitation approval can still create a valid invitation. The administration panel displays a copyable link instead of sending an email.
 
 ### 9.2 Switching AI Providers
 
@@ -796,20 +959,37 @@ uvicorn src.main:app --reload
 
 ## 10. API Reference
 
-HN-Sage exposes API endpoints for authentication, discussion retrieval, search, AI generation, summarization, and analytics.
+HN-Sage exposes API endpoints for authentication, discussion retrieval, search, AI generation, summarization, administration, and analytics.
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/health` | Returns service status and model information. |
-| GET | `/live` | Retrieves recent Hacker News stories. |
+| GET | `/` | Main application interface; requires a session. |
+| GET | `/health` | Service status, vector count, database counts, and active model. |
 | GET | `/stories?limit=` | Retrieves recent stories across supported sources. |
 | GET | `/search?q=&k=` | Performs retrieval against the local index. |
-| GET | `/ask/stream?q=&k=` | Streams a RAG-generated response with citations. |
+| GET | `/ask/stream?q=&k=` | Streams a RAG response as NDJSON with citations. |
 | GET | `/summarize?url=` | Streams a summary of an HTML or PDF URL. |
-| GET | `/analytics?limit=&source=` | Retrieves warehouse aggregates and fact records. |
-| GET / POST | `/login` | Handles user authentication. |
-| GET / POST | `/register` | Handles user registration. |
+| GET | `/analytics?limit=&source=` | Retrieves warehouse aggregates and recent fact records. |
+| GET | `/api/quota` | Returns the current account's usage against its limits. |
+| GET | `/api/me` | Returns the current username and role. |
+| GET / POST | `/login` | Handles session authentication. |
 | GET | `/logout` | Clears the active session. |
+| GET / POST | `/request-invite` | Public invitation request form. |
+| GET / POST | `/register` | Invite- or key-gated account creation. |
+| GET | `/admin` | Administration page for administrator accounts. |
+| GET | `/api/admin/overview` | Returns counts for stories, chunks, users, invitations, and AI calls. |
+| GET | `/api/admin/users` | Lists accounts and roles. |
+| PATCH | `/api/admin/users/{username}?role=` | Changes an account's role. |
+| DELETE | `/api/admin/users/{username}` | Deletes an account. |
+| GET | `/api/admin/requests` | Lists access requests awaiting review. |
+| POST | `/api/admin/requests/{id}/approve` | Approves a request and creates an email-bound invitation. |
+| POST | `/api/admin/requests/{id}/reject` | Rejects an access request. |
+| GET | `/api/admin/invites` | Lists invitations. |
+| POST | `/api/admin/invites?count=` | Creates new invitations. |
+| DELETE | `/api/admin/invites/{token}` | Revokes an unused invitation. |
+| GET | `/api/admin/usage?days=` | Retrieves AI usage per user and per day. |
+| POST | `/api/admin/ingest` | Starts a background ingestion run. |
+| POST | `/api/admin/etl` | Rebuilds the data warehouse. |
 
 Interactive OpenAPI documentation is available at:
 
@@ -851,7 +1031,7 @@ The evaluation framework measures:
 - Mean Reciprocal Rank (MRR).
 - Average retrieval latency.
 
-For the recorded benchmark results, see [Retrieval Evaluation](#6-retrieval-evaluation).
+For the recorded benchmark results and methodology, see [Retrieval Evaluation](#6-retrieval-evaluation).
 
 ---
 
@@ -877,7 +1057,7 @@ SQLite keeps the application lightweight and eliminates the need for a separatel
 
 WAL mode improves read/write concurrency, while FTS5 provides built-in full-text search functionality.
 
-This architecture is suitable for the current project scope. A larger deployment may eventually require a server-based database.
+This architecture is suitable for the current project scope. Larger deployments may eventually benefit from a server-based database.
 
 ### 12.4 Local-First AI Inference
 
@@ -895,24 +1075,46 @@ The warehouse provides a structured environment for reporting and analytical que
 
 Separating these responsibilities makes the application easier to maintain and extend.
 
+### 12.6 Single-Instance Deployment
+
+The current deployment uses SQLite and a persistent mounted volume.
+
+Running one application instance avoids unsupported multi-replica access to the same SQLite storage and keeps database and index maintenance within one application process.
+
 ---
 
 ## 13. Security and Privacy
 
-### 13.1 Authentication
+### 13.1 Authentication and Access Control
 
-HN-Sage implements session-based authentication.
+HN-Sage implements session-based authentication and invitation-controlled registration.
 
 Security mechanisms include:
 
 - **Password Hashing:** Uses bcrypt through Passlib.
 - **Signed Sessions:** Uses itsdangerous for session-cookie signing.
 - **HTTP-Only Cookies:** Prevents client-side JavaScript from directly reading session cookies.
-- **Registration and Login:** Provides account creation and authentication workflows.
+- **Invitation-Based Registration:** Restricts account creation to approved invitations unless key-based registration is enabled.
+- **Role-Based Access:** Separates administrator and standard member capabilities.
+- **Usage Quotas:** Controls daily AI usage according to account limits.
+- **Login Rate Limiting:** Restricts repeated login attempts within a configured time window.
 
-HTTP-only cookies help reduce the exposure of session credentials to certain client-side attacks, but do not replace broader web security protections.
+### 13.2 URL Fetching and SSRF Protection
 
-### 13.2 Credential Management
+The article summarization feature retrieves external HTML and PDF documents.
+
+Because arbitrary URL fetching can expose internal services, requests are validated before content retrieval.
+
+The application rejects:
+
+- Unsupported URL schemes.
+- Hosts resolving to private IP address ranges.
+- Loopback addresses.
+- Link-local addresses.
+
+This helps prevent server-side request forgery attacks.
+
+### 13.3 Credential Management
 
 - Store API keys and session secrets in environment variables.
 - Never commit `.env` files to version control.
@@ -921,7 +1123,7 @@ HTTP-only cookies help reduce the exposure of session credentials to certain cli
 - Avoid exposing API credentials in frontend JavaScript.
 - Use HTTPS and appropriate cookie security settings in production.
 
-### 13.3 Data Privacy
+### 13.4 Data Privacy
 
 HN-Sage follows a local-first approach.
 
@@ -964,6 +1166,18 @@ The same article may appear on both Hacker News and Lobsters. Cross-source dedup
 
 The application currently supports single-turn interactions. Persistent multi-turn conversation context is not yet implemented.
 
+**Index Maintenance**
+
+Long-running ingestion may increase the size of the vector index. Index pruning and compaction are potential areas for improvement.
+
+**Storage Concurrency**
+
+The current SQLite-based deployment is designed for a single application instance. A larger multi-instance deployment would require a different shared-storage architecture.
+
+**Process-Local Rate Limiting**
+
+The current rate limiter is process-local. A distributed deployment would require shared rate-limit storage.
+
 ### 14.2 Future Improvements
 
 - Integrate additional sources such as Reddit, Stack Overflow, and GitHub Discussions.
@@ -973,8 +1187,9 @@ The application currently supports single-turn interactions. Persistent multi-tu
 - Add persistent conversation history and multi-turn context.
 - Introduce topic clustering and discussion trend analysis.
 - Improve logging, monitoring, and ingestion observability.
-- Containerize the application using Docker.
-- Explore scalable database and vector-storage alternatives.
+- Introduce CI-based automated testing.
+- Explore PostgreSQL and scalable vector-storage alternatives.
+- Improve index pruning and long-term storage management.
 
 ---
 
@@ -1000,7 +1215,9 @@ HN-Sage demonstrates the integration of multiple computing disciplines into one 
 5. A configurable LLM inference architecture.
 6. An operational database and analytical data warehouse.
 7. An ETL pipeline and interactive analytics dashboard.
-8. A modular application architecture with authentication and automated testing.
+8. A modular application architecture with authentication and administrative controls.
+9. An automated retrieval evaluation framework.
+10. A persistent cloud deployment.
 
 ---
 
