@@ -21,12 +21,15 @@ from src.config import (
     SESSION_SECRET,
 )
 from src.core.retrieval import init_retrieval
-from src.db import get_db, migrate
+from src.db import describe_path, get_db, migrate
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("main")
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+DEFAULT_ADMIN_PASSWORD = "admin123"
+BOOTSTRAP_STORIES = 10
 
 
 async def auto_ingest_loop():
@@ -43,48 +46,74 @@ async def auto_ingest_loop():
             log.info("Background task: ingested %d HN, %d Lobsters.", hn_count, lob_count)
 
             await asyncio.to_thread(run_etl)
-            init_retrieval()
+            await asyncio.to_thread(init_retrieval)
             log.info("Background task: warehouse and index reloaded.")
 
-        except Exception as e:
-            log.error("Background task error: %s", e)
+        except Exception:
+            log.exception("Background task failed")
 
         await asyncio.sleep(3600)
 
 
-def _seed_admin() -> None:
-    """Create the administrator account when the users table is empty."""
-    with get_db() as conn:
-        try:
-            user_count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-            if user_count > 0:
-                # Ensure the configured admin actually holds the admin role
-                conn.execute(
-                    "UPDATE users SET role = 'admin' WHERE username = ?",
-                    (ADMIN_USERNAME,),
-                )
-                conn.commit()
-                return
+def _hash_matches(password: str, hashed: str) -> bool:
+    try:
+        return pwd_context.verify(password, hashed)
+    except Exception:
+        return False
 
+
+def _seed_admin() -> None:
+    """Create the administrator, or reconcile it with the environment.
+
+    The password is synchronised from ADMIN_PASSWORD on every boot rather than
+    only at first insert. Previously a changed ADMIN_PASSWORD had no effect on
+    a populated database, which is why the reset script had to exist.
+    """
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT password_hash, role FROM users WHERE username = ?",
+            (ADMIN_USERNAME,),
+        ).fetchone()
+
+        if row is None:
             conn.execute(
                 "INSERT INTO users (username, password_hash, created_at, role) "
                 "VALUES (?, ?, ?, 'admin')",
                 (ADMIN_USERNAME, pwd_context.hash(ADMIN_PASSWORD), int(time.time())),
             )
-            conn.commit()
             log.info("Seeded administrator account: %s", ADMIN_USERNAME)
 
-            if ADMIN_PASSWORD == "admin123":
-                log.warning(
-                    "Default admin password in use. Set ADMIN_PASSWORD before "
-                    "exposing this instance publicly."
+        else:
+            if row["role"] != "admin":
+                conn.execute(
+                    "UPDATE users SET role = 'admin' WHERE username = ?",
+                    (ADMIN_USERNAME,),
                 )
-        except Exception as e:
-            log.warning("Could not seed users: %s", e)
+                log.info("Promoted %s to administrator.", ADMIN_USERNAME)
+
+            if not _hash_matches(ADMIN_PASSWORD, row["password_hash"]):
+                conn.execute(
+                    "UPDATE users SET password_hash = ? WHERE username = ?",
+                    (pwd_context.hash(ADMIN_PASSWORD), ADMIN_USERNAME),
+                )
+                log.info("Administrator password synchronised from ADMIN_PASSWORD.")
+
+    if ADMIN_PASSWORD == DEFAULT_ADMIN_PASSWORD:
+        log.warning(
+            "Default admin password in use. Set ADMIN_PASSWORD before "
+            "exposing this instance publicly."
+        )
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    report = describe_path()
+    log.info(
+        "DB path: %(path)s (parent exists: %(parent_exists)s, "
+        "writable: %(parent_writable)s, file exists: %(file_exists)s)",
+        report,
+    )
+
     log.info("Ensuring schema...")
     migrate()
 
@@ -103,15 +132,20 @@ async def lifespan(app: FastAPI):
         from src.ingest.sources.hackernews import run_hn_ingest
         from src.scripts.etl import run_etl
 
-        await asyncio.to_thread(run_hn_ingest, 10)
-        await asyncio.to_thread(run_etl)
-        log.info("Bootstrap complete.")
+        # Kept small on purpose: healthcheckTimeout is 300s, and ingesting
+        # INGEST_LIMIT stories with comments takes several minutes.
+        try:
+            await asyncio.to_thread(run_hn_ingest, BOOTSTRAP_STORIES)
+            await asyncio.to_thread(run_etl)
+            log.info("Bootstrap complete.")
+        except Exception:
+            log.exception("Bootstrap failed; the hourly loop will retry.")
 
     log.info("Loading retrieval engine...")
     try:
-        init_retrieval()
-    except Exception as e:
-        log.error("Could not load FAISS index: %s", e)
+        await asyncio.to_thread(init_retrieval)
+    except Exception:
+        log.exception("Could not load FAISS index")
 
     task = asyncio.create_task(auto_ingest_loop())
 
