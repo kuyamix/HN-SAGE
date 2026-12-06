@@ -28,7 +28,7 @@
     .role-pill.member { background: var(--border); color: var(--muted); }
     code.token { font-family: ui-monospace, monospace; font-size: 0.78rem; color: var(--muted); word-break: break-all; }
     .empty { padding: 24px; text-align: center; color: var(--muted); font-size: 0.85rem; }
-    #toast { position: fixed; bottom: 24px; right: 24px; padding: 12px 18px; border-radius: var(--radius); background: var(--text); color: var(--bg); font-size: 0.85rem; font-weight: 500; opacity: 0; transform: translateY(8px); transition: opacity 0.2s, transform 0.2s; pointer-events: none; }
+    #toast { position: fixed; bottom: 24px; right: 24px; padding: 12px 18px; border-radius: var(--radius); background: var(--text); color: var(--bg); font-size: 0.85rem; font-weight: 500; opacity: 0; transform: translateY(8px); transition: opacity 0.2s, transform 0.2s; pointer-events: none; max-width: 360px; line-height: 1.45; }
     #toast.show { opacity: 1; transform: translateY(0); }
     @media (max-width: 800px) { .admin-grid { grid-template-columns: repeat(2, 1fr); } }
   </style>
@@ -143,12 +143,17 @@
   <script>
     const API = "/api/admin";
 
-    function toast(msg) {
+    // Em dashes are written as \u2014 on purpose: this file was previously
+    // mangled by an editor that decoded UTF-8 as Latin-1, turning every dash
+    // into a stray "â". The escape cannot be corrupted the same way.
+    const DASH = "\u2014";
+
+    function toast(msg, ms = 2800) {
       const t = document.getElementById("toast");
       t.textContent = msg;
       t.classList.add("show");
       clearTimeout(t._timer);
-      t._timer = setTimeout(() => t.classList.remove("show"), 2800);
+      t._timer = setTimeout(() => t.classList.remove("show"), ms);
     }
 
     async function api(path, options = {}) {
@@ -165,7 +170,7 @@
     }
 
     function fmtDate(ts) {
-      if (!ts) return "—";
+      if (!ts) return DASH;
       return new Date(ts * 1000).toLocaleDateString(undefined, {
         year: "numeric", month: "short", day: "numeric",
       });
@@ -229,8 +234,8 @@
           try {
             const res = await api(`/requests/${btn.dataset.approve}/approve`, { method: "POST" });
             toast(res.email_sent
-              ? `Approved — invite emailed to ${res.email}`
-              : `Approved — copy the link for ${res.email}`);
+              ? `Approved ${DASH} invite emailed to ${res.email}`
+              : `Approved ${DASH} copy the link for ${res.email}`, 5000);
             loadRequests();
             loadInvites();
             loadStats();
@@ -254,7 +259,7 @@
           try {
             await navigator.clipboard.writeText(btn.dataset.copy);
             toast("Link copied");
-          } catch { toast("Copy failed"); }
+          } catch { toast(`Copy failed ${DASH} select the text manually`); }
         });
       });
     }
@@ -323,11 +328,11 @@
         return `
           <tr>
             <td><code class="token">${esc(i.url)}</code></td>
-            <td style="color:var(--muted);">${esc(i.email || "—")}</td>
+            <td style="color:var(--muted);">${esc(i.email || DASH)}</td>
             <td>${used
               ? '<span class="role-pill member">used</span>'
               : '<span class="role-pill admin">unused</span>'}</td>
-            <td style="color:var(--muted);">${esc(i.used_by || "—")}</td>
+            <td style="color:var(--muted);">${esc(i.used_by || DASH)}</td>
             <td style="text-align:right;">
               ${used
                 ? ""
@@ -342,7 +347,7 @@
           try {
             await navigator.clipboard.writeText(btn.dataset.copy);
             toast("Link copied");
-          } catch { toast("Copy failed — select the text manually"); }
+          } catch { toast(`Copy failed ${DASH} select the text manually`); }
         });
       });
 
@@ -435,14 +440,14 @@
     document.getElementById("run-ingest").addEventListener("click", async () => {
       try {
         const r = await api("/ingest", { method: "POST" });
-        toast(r.message);
+        toast(r.message, 8000);
       } catch (e) { toast(e.message); }
     });
 
     document.getElementById("run-etl").addEventListener("click", async () => {
       try {
         const r = await api("/etl", { method: "POST" });
-        toast(r.message);
+        toast(r.message, 5000);
       } catch (e) { toast(e.message); }
     });
 

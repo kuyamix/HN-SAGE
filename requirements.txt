@@ -1,28 +1,30 @@
 # --- Web framework & server ---
-fastapi
-uvicorn[standard]
-gunicorn
-python-multipart
-jinja2
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+gunicorn==23.0.0
+python-multipart==0.0.20
+jinja2==3.1.4
 
 # --- Security / authentication ---
-passlib[bcrypt]
-itsdangerous
+passlib[bcrypt]==1.7.4
+bcrypt==4.2.1
+itsdangerous==2.2.0
 
 # --- Data & retrieval ---
-requests
-httpx
-numpy
-sentence-transformers
-faiss-cpu
+requests==2.32.3
+httpx==0.27.2
+numpy==1.26.4
+sentence-transformers==3.3.1
+transformers==4.46.3
+faiss-cpu==1.9.0.post1
 
 # --- Ingestion & scraping ---
-beautifulsoup4
-pypdf
-curl_cffi
+beautifulsoup4==4.12.3
+pypdf==5.1.0
+curl_cffi==0.7.3
 
 # --- Testing ---
-pytest
+pytest==8.3.4
 
 # --- Configuration ---
-python-dotenv
+python-dotenv==1.0.1
