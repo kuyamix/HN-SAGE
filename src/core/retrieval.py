@@ -4,9 +4,9 @@ import logging
 
 import faiss
 import numpy as np
-from sentence_transformers import SentenceTransformer
 
 from src.config import INDEX_PATH, RETRIEVAL_MODE, MMR_LAMBDA, EMBED_MODEL
+from src.core.embedder import get_model
 from src.db import get_db
 
 log = logging.getLogger("core.retrieval")
@@ -17,8 +17,8 @@ DEFAULT_POOL = 30
 
 
 def init_retrieval():
-    log.info("Loading embedding model...")
-    state["model"] = SentenceTransformer(EMBED_MODEL)
+    log.info("Attaching shared embedding model...")
+    state["model"] = get_model()
 
     log.info("Loading FAISS index...")
     state["index"] = faiss.read_index(INDEX_PATH)

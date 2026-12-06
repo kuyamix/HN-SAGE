@@ -2,13 +2,16 @@
 import hashlib, json, logging, os, re, time
 from html.parser import HTMLParser
 import faiss
-from sentence_transformers import SentenceTransformer
 
-from src.config import INDEX_PATH, IDS_PATH, EMBED_MODEL, PRUNE_REBUILD_THRESHOLD
+from src.config import INDEX_PATH
+from src.core.embedder import get_model
 from src.db import get_db, migrate
 from src.ingest.sources.base import RawDoc
 
 log = logging.getLogger("ingest.orchestrator")
+
+EMBED_BATCH_SIZE = 16
+
 
 class _HTMLStripper(HTMLParser):
     def __init__(self):
@@ -46,7 +49,7 @@ def chunk_doc(doc: RawDoc) -> list[dict]:
 def ingest_docs(docs: list[RawDoc]):
     migrate()
     if not docs: return
-    model = SentenceTransformer(EMBED_MODEL)
+    model = get_model()
 
     with get_db() as conn:
         # Upsert stories
@@ -87,8 +90,12 @@ def ingest_docs(docs: list[RawDoc]):
         conn.commit()
 
         # Embed
-        log.info(f"Embedding {len(to_embed)} chunks...")
-        vecs = model.encode([c["doc"] for c in to_embed], normalize_embeddings=True, batch_size=32).astype("float32")
+        log.info("Embedding %d chunks (batch size %d)...", len(to_embed), EMBED_BATCH_SIZE)
+        vecs = model.encode(
+            [c["doc"] for c in to_embed],
+            normalize_embeddings=True,
+            batch_size=EMBED_BATCH_SIZE,
+        ).astype("float32")
 
         # Append or create FAISS
         if os.path.exists(INDEX_PATH):
@@ -114,7 +121,7 @@ def ingest_docs(docs: list[RawDoc]):
 def force_build_index():
     """Builds FAISS from scratch using whatever is in the SQLite database."""
     log.info("Forcing FAISS index build from database...")
-    model = SentenceTransformer(EMBED_MODEL)
+    model = get_model()
     
     with get_db() as conn:
         rows = conn.execute("SELECT story_id, chunk_idx, doc FROM chunks ORDER BY story_id, chunk_idx").fetchall()
@@ -124,8 +131,12 @@ def force_build_index():
         return
 
     docs = [r["doc"] for r in rows]
-    log.info(f"Embedding {len(docs)} chunks...")
-    vecs = model.encode(docs, normalize_embeddings=True, batch_size=32).astype("float32")
+    log.info("Embedding %d chunks (batch size %d)...", len(docs), EMBED_BATCH_SIZE)
+    vecs = model.encode(
+        docs,
+        normalize_embeddings=True,
+        batch_size=EMBED_BATCH_SIZE,
+    ).astype("float32")
     
     index = faiss.IndexFlatIP(vecs.shape[1])
     index.add(vecs)
@@ -143,4 +154,4 @@ def force_build_index():
         )
         conn.commit()
     
-    log.info(f"Successfully built FAISS index with {len(docs)} vectors at {INDEX_PATH}")
+    log.info("Successfully built FAISS index with %d vectors at %s", len(docs), INDEX_PATH)
