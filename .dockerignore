@@ -1,13 +1,26 @@
-.venv/
-venv/
-__pycache__/
-*.pyc
-.pytest_cache/
+# Runtime data — lives on the Railway volume, never in the image
+data/
+seed/
+seed.tar.gz
+*.db
+*.db-wal
+*.db-shm
+*.faiss
+ids.json
+
+# Secrets
+.env
+
+# VCS and Python artefacts
 .git/
 .gitignore
-data/
-.env
-.env.*
-*.bak
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Not needed at runtime
+tests/
+tools/
 docs/
 README.md

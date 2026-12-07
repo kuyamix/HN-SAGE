@@ -1,26 +1,28 @@
+# syntax=docker/dockerfile:1
 FROM python:3.11-slim
 
-ENV PYTHONUNBUFFERED=1 \
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    HF_HOME=/data/hf
+    TOKENIZERS_PARALLELISM=false \
+    OMP_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1
 
 WORKDIR /app
 
-# Toolchain for any dependency without a manylinux wheel.
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        build-essential \
-    && rm -rf /var/lib/apt/lists/*
+# CPU-only PyTorch, installed BEFORE requirements so the default CUDA wheel is
+# never pulled in. The CUDA build adds ~2 GB of shared libraries to the image
+# and ~400-600 MB of page cache to the container, which is billed as memory.
+RUN pip install --no-cache-dir \
+    --index-url https://download.pytorch.org/whl/cpu \
+    torch==2.5.1
 
-# Install CPU-only torch first so requirements.txt reuses it instead of
-# pulling the ~2.5 GB CUDA build.
 COPY requirements.txt .
-RUN python -m pip install --upgrade pip setuptools wheel \
- && python -m pip install torch --index-url https://download.pytorch.org/whl/cpu \
- && python -m pip install -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
 EXPOSE 8080
 
+# Shell form so ${PORT} is expanded by the shell, not passed literally.
 CMD ["sh", "-c", "uvicorn src.main:app --host 0.0.0.0 --port ${PORT:-8080}"]
