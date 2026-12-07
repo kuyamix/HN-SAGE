@@ -10,9 +10,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
 # --- Environment helpers ----------------------------------------------------
-# Railway's raw variable editor treats quotes as literal value characters, so a
-# value pasted as HN_DB="/data/hn.db" arrives with the quotes attached. These
-# helpers make the app tolerant of that, and of stray trailing whitespace.
+# Railway's raw variable editor treats quotes as literal characters, so a value
+# pasted as HN_DB="/data/hn.db" arrives with the quotes attached. These helpers
+# make the app tolerant of that, and of stray trailing whitespace.
 #
 # _env    : whitespace + one layer of surrounding quotes stripped. Use for
 #           paths, URLs, model names, numbers, enums.
@@ -57,6 +57,12 @@ INGEST_LIMIT = int(_env("INGEST_LIMIT", "300"))
 COMMENTS_PER_STORY = int(_env("COMMENTS_PER_STORY", "10"))
 HN_DEPTH = int(_env("HN_COMMENT_DEPTH", "1"))
 PRUNE_REBUILD_THRESHOLD = float(_env("PRUNE_REBUILD_THRESHOLD", "0.05"))
+
+# --- Background processing --------------------------------------------------
+# The hourly refresh loop is opt-out. Each run costs several minutes of CPU on a
+# small instance, and on a host that sleeps when idle it fires again on every
+# wake, so it only runs when explicitly enabled.
+AUTO_INGEST = (_env("AUTO_INGEST", "1") or "1").lower() in ("1", "true", "yes")
 
 # --- Retrieval --------------------------------------------------------------
 RETRIEVAL_MODE = (_env("RETRIEVAL_MODE", "hybrid") or "hybrid").lower()

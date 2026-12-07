@@ -18,6 +18,7 @@ from src.config import (
     ADMIN_PASSWORD,
     ADMIN_USERNAME,
     ALLOW_REGISTRATION,
+    AUTO_INGEST,
     SESSION_SECRET,
 )
 from src.core.retrieval import init_retrieval
@@ -66,8 +67,7 @@ def _seed_admin() -> None:
     """Create the administrator, or reconcile it with the environment.
 
     The password is synchronised from ADMIN_PASSWORD on every boot rather than
-    only at first insert. Previously a changed ADMIN_PASSWORD had no effect on
-    a populated database, which is why the reset script had to exist.
+    only at first insert, so changing the variable is enough to rotate it.
     """
     with get_db() as conn:
         row = conn.execute(
@@ -147,11 +147,17 @@ async def lifespan(app: FastAPI):
     except Exception:
         log.exception("Could not load FAISS index")
 
-    task = asyncio.create_task(auto_ingest_loop())
+    if AUTO_INGEST:
+        log.info("Background ingestion enabled (hourly).")
+        task = asyncio.create_task(auto_ingest_loop())
+    else:
+        log.info("Background ingestion disabled; trigger it from the admin panel.")
+        task = None
 
     yield
 
-    task.cancel()
+    if task is not None:
+        task.cancel()
 
 
 app = FastAPI(lifespan=lifespan)
