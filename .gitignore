@@ -17,3 +17,6 @@ __pycache__/
 # Deployment snapshot artifacts
 seed/
 seed.tar.gz
+
+# Desktop packaging experiment (separate project)
+desktop/
