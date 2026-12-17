@@ -1,7 +1,7 @@
 {
   "ok": true,
   "mode": "hybrid",
-  "vectors": 12129,
+  "vectors": 9580,
   "story_rows": 1399,
   "chunk_rows": 9580,
   "llm_model": "openai/deepseek-chat",
@@ -12,5 +12,6 @@
   "limits": {
     "ask": 50,
     "summarize": 30
-  }
+  },
+  "min_top_similarity": 0.4
 }

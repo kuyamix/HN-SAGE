@@ -3,25 +3,28 @@ platform win32 -- Python 3.14.7, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\Thomas\D
 cachedir: .pytest_cache
 rootdir: C:\Users\Thomas\Documents\A1-FInal\HN-SAGE-main
 plugins: anyio-4.16.0
-collecting ... collected 18 items
+collecting ... collected 21 items
 
-tests/test_system.py::test_migrations_create_expected_schema PASSED      [  5%]
-tests/test_system.py::test_bm25_matches_keyword PASSED                   [ 11%]
-tests/test_system.py::test_rrf_prefers_documents_in_both_rankings PASSED [ 16%]
-tests/test_system.py::test_mmr_returns_k_distinct_ids PASSED             [ 22%]
-tests/test_system.py::test_chunk_doc_splits_title_and_comments PASSED    [ 27%]
-tests/test_system.py::test_doc_hash_is_stable_and_content_sensitive PASSED [ 33%]
-tests/test_system.py::test_html_to_text_strips_markup PASSED             [ 38%]
-tests/test_system.py::test_password_hashing_roundtrip PASSED             [ 44%]
-tests/test_system.py::test_invite_can_only_be_consumed_once PASSED       [ 50%]
-tests/test_system.py::test_quota_blocks_members_but_not_admins PASSED    [ 55%]
-tests/test_system.py::test_etl_validation_rejects_bad_rows PASSED        [ 61%]
-tests/test_system.py::test_health_reports_ready_state PASSED             [ 66%]
-tests/test_system.py::test_root_redirects_anonymous_visitors PASSED      [ 72%]
-tests/test_system.py::test_login_grants_access_to_protected_page PASSED  [ 77%]
-tests/test_system.py::test_search_returns_scored_hits PASSED             [ 83%]
-tests/test_system.py::test_stories_endpoint_returns_rows PASSED          [ 88%]
-tests/test_system.py::test_ask_stream_requires_authentication PASSED     [ 94%]
-tests/test_system.py::test_etl_populates_warehouse_and_audits PASSED     [100%]
+tests/test_system.py::test_migrations_create_expected_schema PASSED      [  4%]
+tests/test_system.py::test_bm25_matches_keyword PASSED                   [  9%]
+tests/test_system.py::test_rrf_prefers_documents_in_both_rankings PASSED [ 14%]
+tests/test_system.py::test_mmr_returns_k_distinct_ids PASSED             [ 19%]
+tests/test_system.py::test_chunk_doc_splits_title_and_comments PASSED    [ 23%]
+tests/test_system.py::test_doc_hash_is_stable_and_content_sensitive PASSED [ 28%]
+tests/test_system.py::test_html_to_text_strips_markup PASSED             [ 33%]
+tests/test_system.py::test_password_hashing_roundtrip PASSED             [ 38%]
+tests/test_system.py::test_invite_can_only_be_consumed_once PASSED       [ 42%]
+tests/test_system.py::test_quota_blocks_members_but_not_admins PASSED    [ 47%]
+tests/test_system.py::test_etl_validation_rejects_bad_rows PASSED        [ 52%]
+tests/test_system.py::test_health_reports_ready_state PASSED             [ 57%]
+tests/test_system.py::test_root_redirects_anonymous_visitors PASSED      [ 61%]
+tests/test_system.py::test_login_grants_access_to_protected_page PASSED  [ 66%]
+tests/test_system.py::test_search_returns_scored_hits PASSED             [ 71%]
+tests/test_system.py::test_stories_endpoint_returns_rows PASSED          [ 76%]
+tests/test_system.py::test_ask_stream_requires_authentication PASSED     [ 80%]
+tests/test_system.py::test_etl_populates_warehouse_and_audits PASSED     [ 85%]
+tests/test_system.py::test_sufficiency_gate_disabled_allows PASSED       [ 90%]
+tests/test_system.py::test_sufficiency_gate_rejects_no_hits_or_missing_score PASSED [ 95%]
+tests/test_system.py::test_sufficiency_gate_threshold PASSED             [100%]
 
-============================= 18 passed in 18.26s =============================
+============================= 21 passed in 17.86s =============================

@@ -14,8 +14,8 @@
       confirm `python -m pytest tests -v` runs.
 - [ ] Use **two browser profiles**: Window A signed in as administrator, Window B
       incognito as a visitor.
-- [ ] Corpus counts are a **dated snapshot** (1,299 stories / 8,775 passages / 11,011
-      vectors at the time of the report). Quote live values from `/health`.
+- [ ] Corpus counts are a **dated snapshot** (1,399 stories / 9,580 passages /
+      9,580 vectors after the index prune). Quote live values from `/health`.
 
 ---
 
@@ -71,8 +71,8 @@ If the invite was already used, mint a fresh invite from the admin panel.
 
 **Show:** The feed and counts changing per source.
 
-**Say:** "Two heterogeneous sources are integrated through adapters. At the time of
-the report the corpus held 1,299 stories — 1,151 Hacker News and 148 Lobsters."
+**Say:** "Two heterogeneous sources are integrated through adapters. The live corpus
+holds 1,399 stories; the exact per-source counts are shown here and in `/health`."
 
 **Fallback:** Press `s` to cycle source filters.
 
@@ -105,14 +105,17 @@ list with links.
 
 **Say:** "The top passages are retrieved, inserted into the prompt as numbered
 context, and DeepSeek streams the answer as NDJSON. The prompt requires answers to use
-only the context and cite sources. The system forbids ungrounded claims — and we
-evaluated whether it obeys: this self-hosting question scored 2/2 with seven correct
-citations, but overall faithfulness was low at 0.36/2, which is our main documented
-limitation."
+only the context and cite sources. We evaluated this: the initial run scored 0.79/2
+correctness and 0.36/2 faithfulness, with refusal accuracy 2/6. We then added a
+pre-generation sufficiency gate — it refuses out-of-domain questions before calling
+the LLM when the best vector similarity is below 0.40. The re-run scored 0.93/2
+faithfulness, 6/6 refusal accuracy and 9/10 consistency, though correctness fell to
+0.57/2 because some answerable questions (Q3, Q5) were refused."
 
 **Fallback:** If the stream stalls or errors, wait and retry once. If the provider is
 unavailable, switch to **Keyword** mode and mention the provider abstraction
-(Ollama locally, DeepSeek in the cloud).
+(Ollama locally, DeepSeek in the cloud). Ask a clearly out-of-corpus question to show
+the gate: it returns the standard refusal with zero sources and no LLM call.
 
 ---
 
@@ -138,10 +141,11 @@ recorded but exempt) and the usage dashboard."
 warehouse.
 
 **Say:** "Analyses run over a star schema — `dw_fact_stories` with source, author and
-time dimensions — populated by the ETL job. The last ETL run read 1,299 stories,
-wrote 1,299 facts, rejected 0 rows and took 40 ms; every run is audited in
-`dw_etl_runs`. The documented analytics findings include using medians rather than
-means because engagement is heavily right-skewed."
+time dimensions — populated by the ETL job. The latest ETL run (id 2) read 1,399
+stories, wrote 1,399 facts, rejected 0 rows and took 28 ms; the earlier run (id 1)
+read 1,299 in 40 ms. Every run is audited in `dw_etl_runs`. The dashboard shows
+medians alongside means and ranks authors by median score per story, because
+engagement is heavily right-skewed."
 
 **Fallback:** If charts fail to load (CDN blocked), show the facts table and
 `docs/analytics.md`.
@@ -156,12 +160,12 @@ means because engagement is heavily right-skewed."
 python -m pytest tests -v
 ```
 
-**Show:** **18 passed** — 11 unit tests and 7 integration tests.
+**Show:** **21 passed** — 14 unit tests and 7 integration tests.
 
 **Say:** "The suite covers the schema and migrations, BM25 matching, RRF ranking, MMR
 selection, chunking, HTML cleaning, bcrypt hashing, single-use invites, quota
 enforcement, ETL validation, health, auth redirects, login, search, stories, the
-ask-stream auth check, and the ETL warehouse audit."
+ask-stream auth check, the ETL warehouse audit, and three sufficiency-gate tests."
 
 **Fallback:** The first run may take a few seconds while the embedding model loads
 (tests use `HF_HUB_OFFLINE=1`). If dependencies are missing, run
@@ -174,23 +178,25 @@ ask-stream auth check, and the ETL warehouse audit."
 
 **Action:** Open `https://hn-sage-production.up.railway.app/health` (or `curl` it).
 
-**Show:** JSON response:
+**Show:** JSON response (live example; `source_counts` omitted for brevity — see
+`docs/evidence/health.json`):
 
 ```json
-{"ok": true, "mode": "hybrid", "vectors": 11011, "story_rows": 1299,
- "chunk_rows": 8775, "llm_model": "openai/deepseek-chat",
- "source_counts": {"hn": 1151, "lobsters": 148},
- "limits": {"ask": 50, "summarize": 30}}
+{"ok": true, "mode": "hybrid", "vectors": 9580, "story_rows": 1399,
+ "chunk_rows": 9580, "llm_model": "openai/deepseek-chat",
+ "limits": {"ask": 50, "summarize": 30},
+ "min_top_similarity": 0.4}
 ```
 
 **Say:** "This is a single-replica deployment backed by a persistent Railway volume at
 `/data`. Counts survive redeploys — the database path is validated at startup rather
-than silently created. The counts are a dated snapshot; the corpus changes only when
-an administrator triggers ingestion, because the background loop is disabled
-(`AUTO_INGEST=0`)."
+than silently created. The index was pruned back to one vector per chunk (9,580 =
+9,580). The counts are a dated snapshot; the corpus changes only when an administrator
+triggers ingestion, because the background loop is disabled (`AUTO_INGEST=0`). The
+sufficiency-gate threshold is exposed here as `min_top_similarity`."
 
 **Fallback:** If the JSON shows `vectors: 0`, the index is missing — rebuild with
-`python -m src.scripts.rebuild_index`. If a count differs from the report, quote the
+`python -m src.scripts.rebuild_index`. If a count differs from this script, quote the
 live `/health` value and explain that ingestion is manual and the report records a
 dated snapshot.
 

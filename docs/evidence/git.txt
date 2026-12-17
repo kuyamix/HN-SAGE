@@ -2,14 +2,15 @@ $ git rev-parse --abbrev-ref HEAD
 main
 
 $ git rev-parse HEAD
-48fc2c224e6cadd9d57ed6936ee13be4ee4c42dc
+7401e258d6f9936217ed602a83d1b187118448d6
 
 $ git status --short
-?? docs/evidence/etl_audit.txt
+ M docs/evidence/index_check.txt
+ M docs/load_test.md
 
 $ git log --oneline -5
+7401e25 fix: prune superseded vectors, require explicit credentials, expose gate threshold, gate tests
+8694993 docs: record ETL audit runs and refresh health snapshot
 48fc2c2 docs: add API contracts, evidence logs and audit tooling
 ff7eac6 feat: sufficiency gate; fix dashboard analytics; docs: proposal, demo, report, README
 2f43fd8 docs: update corpus figures, testing results and ETL audit
-5ea40d3 test: add answer-quality evaluation harness
-4cda311 test: ETL validation with audit log, expanded suite, evaluation docs
