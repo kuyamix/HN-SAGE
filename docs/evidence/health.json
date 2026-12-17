@@ -1,0 +1,16 @@
+{
+  "ok": true,
+  "mode": "hybrid",
+  "vectors": 11718,
+  "story_rows": 1366,
+  "chunk_rows": 9291,
+  "llm_model": "openai/deepseek-chat",
+  "source_counts": {
+    "hn": 1211,
+    "lobsters": 155
+  },
+  "limits": {
+    "ask": 50,
+    "summarize": 30
+  }
+}

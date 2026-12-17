@@ -1,0 +1,2 @@
+faiss_ntotal=8014 chunk_vectors=8014 chunks=7970 distinct_pairs=7970
+MISMATCH: rerun the rebuild before snapshotting

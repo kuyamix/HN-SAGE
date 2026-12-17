@@ -1,0 +1,20 @@
+$ git rev-parse --abbrev-ref HEAD
+main
+
+$ git rev-parse HEAD
+ff7eac6a11d1ac75814dbf062e70d194e57640c6
+
+$ git status --short
+ M docs/ai_evaluation.md
+?? docs/ai_evaluation_after.md
+?? docs/api_contracts.md
+?? docs/evidence/
+?? tools/collect_evidence.py
+?? tools/etl_audit.py
+
+$ git log --oneline -5
+ff7eac6 feat: sufficiency gate; fix dashboard analytics; docs: proposal, demo, report, README
+2f43fd8 docs: update corpus figures, testing results and ETL audit
+5ea40d3 test: add answer-quality evaluation harness
+4cda311 test: ETL validation with audit log, expanded suite, evaluation docs
+57cdb04 build: install CPU-only torch, pin bcrypt, slim the image

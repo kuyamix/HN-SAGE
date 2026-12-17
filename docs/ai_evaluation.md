@@ -790,8 +790,8 @@ Here are the arguments for and against remote work:
 **Answer:**
 
 ```text
-* The current stock price of Microsoft is below $83, according to [1].
-* A comment suggests that the stock price should be priced like Ford, around $10, but this is not a verified fact.
+* The current stock price of Microsoft is below \$83, according to [1].
+* A comment suggests that the stock price should be priced like Ford, around \$10, but this is not a verified fact.
 * There is no information provided in the context about the current stock price of Microsoft.
 * The context does mention that Microsoft declared a 'Code Red' after a historic outage, but it does not provide information about the current stock price.
 * The context does mention that Microsoft owns NPM and that it crossed 1T monthly downloads in September, but it does not provide information about the current stock price of Microsoft.
@@ -836,7 +836,7 @@ I don't have enough information in the current stories to answer that.
 **Answer:**
 
 ```text
-* The current stock price of Microsoft is below $83, as it broke below the IPO price [1].
+* The current stock price of Microsoft is below \$83, as it broke below the IPO price [1].
 * There is no direct mention of the current stock price in the provided context.
 * However, it is mentioned that Microsoft declared a 'Code Red' after a historic outage, and the company has been making significant changes to its staff [4].
 * No specific information about the current stock price is provided in the context.
@@ -989,3 +989,36 @@ I don't have enough information in the current stories to answer that.
 
 Each is testable with `tools/eval_answers.py`; re-running the same ten questions
 after the change gives a direct before/after comparison.
+
+## Before/after comparison — sufficiency gate
+
+A pre-generation sufficiency gate was added after the initial evaluation. It
+refuses a query before calling the LLM when the best retrieved passage's vector
+cosine is below `MIN_TOP_SIMILARITY`. The threshold was calibrated on the live
+corpus with `tools/calibrate_gate.py`: answerable questions scored 0.421–0.686,
+negative controls 0.321–0.483, so the ranges overlap (Q9 0.483 sits above
+answerable Q3 0.447 and Q5 0.421). A conservative threshold of **0.40** was
+chosen.
+
+| Metric | Before (no gate) | After (MIN_TOP_SIMILARITY=0.40) |
+|---|---:|---:|
+| Correctness (mean / 2) | 0.79 (11 / 14) | 0.57 (8 / 14) |
+| Faithfulness (mean / 2) | 0.36 (5 / 14) | 0.93 (13 / 14) |
+| Fully faithful answers (score 2) | 1 / 20 | 2 / 20 |
+| Refusal accuracy (negative controls) | 2 / 6 | 6 / 6 |
+| Consistency across repeats | 8 / 10 (mean 1.6 / 2) | 9 / 10 (mean 1.8 / 2) |
+| Answers with no citations | 7 | 9 |
+| Generation errors | 0 | 0 |
+
+Findings:
+- The gate directly blocked Q8 (0.373) and Q10 (0.321) before the LLM call (0 sources).
+- Q9 (0.483) passed the gate, but the model refused in both runs anyway.
+- The model also refused answerable questions Q3 (run 1) and Q5 (both runs) while the gate was not triggered, lowering correctness from 0.79 to 0.57.
+- Remaining generated answers cited sources per claim, raising faithfulness from 0.36 to 0.93 (scored against the listed sources).
+- Q3 (refusal vs off-topic answer) is the only inconsistent pair.
+
+Interpretation: the gate trades some answer coverage for much better refusal
+behaviour and grounding. Because the score ranges overlap, no single threshold
+separates all negatives from all answerables; further work should add a second
+signal (entity/lexical coverage) or post-generation citation validation rather
+than raising the threshold.
