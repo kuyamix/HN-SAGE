@@ -1,0 +1,14 @@
+ETL audit — captured from the deployed Railway volume (/data/hn.db)
+Captured: 2026-12-17 (UTC+08:00)
+
+Command (Railway console):
+python -c 'import sqlite3; c=sqlite3.connect("/data/hn.db"); print("ETL runs:", c.execute("SELECT id,started_at,duration_ms,stories_read,facts_written,rejected FROM dw_etl_runs ORDER BY id DESC LIMIT 5").fetchall()); print("facts:", c.execute("SELECT COUNT(*) FROM dw_fact_stories").fetchone()[0])'
+
+Output:
+ETL runs: [(2, 1797524944, 28, 1399, 1399, 0), (1, 1796833630, 40, 1299, 1299, 0)]
+facts: 1399
+
+Notes:
+- Latest run (id=2): 1,399 stories read, 1,399 facts written, 0 rejected, 28 ms.
+- Previous run (id=1): 1,299 stories read, 1,299 facts written, 0 rejected, 40 ms.
+- Each row in dw_etl_runs is a separate dated execution; counts reflect the corpus at that time.
