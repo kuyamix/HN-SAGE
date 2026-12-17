@@ -24,9 +24,10 @@ duplicating them.
 | FR4 | Hybrid search over indexed discussions returns ranked stories | `src/core/retrieval.py`, `/search` |
 | FR5 | Ask AI streams a grounded answer with numbered citations | `src/core/llm.py`, `/ask/stream` |
 | FR6 | A pasted article URL is fetched, extracted and summarised | `/summarize` |
-| FR7 | Analytics dashboard renders warehouse aggregates | `/analytics`, `static/admin.html` |
+| FR7 | Analytics dashboard renders warehouse aggregates | `/analytics`, `static/admin.html`, `static/app.js` |
 | FR8 | Administrators manage invitees, roles and AI usage, and can trigger ingestion and ETL | `src/api/admin.py` |
 | FR9 | AI calls are metered per account over a rolling 24 h window | `src/core/quotas.py` |
+| FR10 | A pre-generation sufficiency gate refuses out-of-domain questions without calling the LLM | `src/core/llm.py`, `src/config.py`, `/health` |
 
 ### 1.2 Non-functional requirements
 
@@ -34,8 +35,8 @@ duplicating them.
 |---|---|---|
 | NFR1 | p95 search latency below 250 ms at expected load (5 clients) | **Not met** — `docs/load_test.md`: 257 ms overall, 314 ms for `/search` |
 | NFR2 | No request failures at 20 concurrent clients | 0.0% error rate, `docs/load_test.md` |
-| NFR3 | No credentials in version control | `.gitignore`, `.env.example`, secret scan of history |
-| NFR4 | State survives redeployment | volume at `/data`; `/health` row counts unchanged across redeploy |
+| NFR3 | No credentials in version control | `.gitignore`, `.env.example`, `docs/evidence/secret_scan.txt` (0 matches) |
+| NFR4 | State survives redeployment | volume at `/data`; `/health` row counts unchanged across redeploy, `docs/evidence/health.json` |
 | NFR5 | Startup under 30 s with a warm model | 1.4 s from container start to `Retrieval ready` |
 
 ### 1.3 Execution paths
@@ -50,11 +51,17 @@ created with role `member` → session cookie issued → feed, search, Ask AI, q
 `/admin` → *Run ingestion now* → adapters fetch both sources → chunking →
 embedding via the shared model → FAISS append and `chunk_vectors` mapping →
 retrieval reload → *Rebuild warehouse* → ETL validates and loads the star schema.
+Incremental ingestion can leave superseded vectors in FAISS; `python -m
+src.scripts.prune_index` keeps only the latest vector per current chunk without
+re-embedding, and `python -m src.scripts.prune_index` re-embeds from scratch via
+`rebuild_index.py`.
 
 **C. Answer generation.**
 Query → embedding → FAISS top-k + FTS5/BM25 → RRF fusion → MMR selection →
-prompt assembly with numbered context → provider stream → NDJSON tokens plus a
-`source` event so the UI can render citations.
+**sufficiency gate** on the best matched-chunk cosine (`MIN_TOP_SIMILARITY`,
+default 0.40) → if below threshold, refuse without an LLM call → prompt assembly
+with numbered context → provider stream → NDJSON tokens plus a `source` event so
+the UI can render citations.
 
 ---
 
@@ -64,7 +71,8 @@ Component relationships and data flows: `README.md` §§3, 5. The end-to-end pat
 above is the scenario demonstrated in the defence; the four disciplines meet in
 one request: the frontend posts to a custom API, which uses the operational
 database and vector index to build an LLM call, with the warehouse feeding a
-separate analytical view.
+separate analytical view. The sufficiency gate sits between retrieval and
+generation, and `/health` exposes both corpus counts and the active threshold.
 
 ## 3. Build vs. Adopt
 
@@ -74,6 +82,7 @@ separate analytical view.
 | Prompt construction and citation contract | **Build** | Output format drives the UI; must be controllable and testable. |
 | Invite/approval workflow and quotas | **Build** | Project-specific business rules; no off-the-shelf fit without a larger platform. |
 | Star schema, ETL and validation | **Build** | Small, specific, and auditable; an ETL tool would add deployment surface for one transformation. |
+| Sufficiency gate | **Build** | It is the project's refusal policy; no library provides the same corpus-calibrated behaviour. |
 | Web framework and server | **Adopt** | FastAPI/uvicorn — mature, typed, minimal; building would consume the schedule with no benefit. |
 | Password hashing and session signing | **Adopt** | passlib + itsdangerous: security primitives should never be hand-rolled. |
 | Vector index | **Adopt** | FAISS: exact search over 10⁴ vectors is trivial for it; writing an ANN index would be a project in itself. |
@@ -101,27 +110,39 @@ Findings were recorded as tests where possible.
 | 5 | `html_to_text` concatenated adjacent block elements ("end of para.Start of next") | Medium | Block tags emit a separating space; covered by `test_html_to_text_strips_markup` | Fixed |
 | 6 | Config read raw environment values; surrounding quotes broke the database path | Medium | `_env()`/`_secret()` helpers strip quotes for non-secret values only | Fixed |
 | 7 | Database directory was used without validation → opaque `unable to open database file` | Medium | Parent directory validated at startup with an actionable error | Fixed |
-| 8 | `chunk_vectors` used `INSERT` rather than `INSERT OR REPLACE`; re-embedding accumulated orphan vectors | Medium | Documented as a limitation; `src/scripts/rebuild_index.py` rebuilds cleanly | Mitigated |
+| 8 | `chunk_vectors` used `INSERT` rather than `INSERT OR REPLACE`; re-embedding accumulated orphan vectors | Medium | Documented as a limitation; `prune_index.py` removes superseded vectors without re-embedding; `rebuild_index.py` rebuilds cleanly | Mitigated |
 | 9 | Hourly ingestion loop ran on every boot, changing corpus counts and cost | Low | `AUTO_INGEST` environment gate, default off in deployment | Fixed |
 | 10 | passlib emitted a traceback against bcrypt ≥ 4.1 | Low | `bcrypt` pinned to 4.0.1 | Fixed |
 | 11 | Chunks are committed to SQLite before FAISS is rewritten; interruption leaves them unsearchable | Low | Documented; deployment ships a pre-built index so runtime ingestion is not on the critical path | Accepted |
 | 12 | A quota test assumed the lifespan had seeded the admin account | Low (test defect) | Test creates its own accounts | Fixed |
+| 13 | Insecure fallback credentials (`ADMIN_PASSWORD`, `SESSION_SECRET`, deprecated `SECRET_API_KEY`) allowed the app to boot with predictable secrets | High | Fallbacks removed; `config.py` raises at startup if `ADMIN_PASSWORD` or `SESSION_SECRET` is missing/default; deprecated key removed | Fixed |
+| 14 | Analytics dashboard displayed means and ranked authors by total score, contradicting the analytical findings | Medium | Backend computes medians and per-story median author scores (min 2 stories); frontend labels/displays them | Fixed |
+| 15 | FAISS accumulated superseded vectors after incremental ingestion | Medium | Deployed index pruned 12,129 → 9,580 vectors (1 per chunk); `prune_index.py` added | Mitigated |
+| 16 | Sufficiency gate defaulted to disabled (0), was not exposed in `/health`, and had no unit tests | Medium | Default 0.40; `/health` exposes `min_top_similarity`; 3 gate tests added | Fixed |
 
 ## 5. Testing results
 
 | Area | Evidence | Result |
 |---|---|---|
-| Unit and integration tests | `tests/test_system.py` | **18 passed** — 11 unit, 7 integration |
-| Retrieval evaluation | `src/scripts/eval.py`, `README.md` §6 | Hybrid 92.0% Recall@5 vs 88.0% vector-only; MRR 0.860 |
-| Load testing | `docs/load_test.md` | 20.4 / 37.0 / 35.4 req/s at 1 / 5 / 20 clients; p95 79 → 257 → 1,063 ms; 0% errors |
-| AI answer quality | `docs/ai_evaluation.md` | Correctness 0.79/2, faithfulness 0.36/2, refusal accuracy 2/6, consistency 8/10 |
-| ETL validation | `dw_etl_runs`, §6 below | 1,299 read, 0 rejected, 1,299 facts, 0 orphaned rows, 40 ms |
+| Unit and integration tests | `tests/test_system.py`, `docs/evidence/pytest.txt` | **21 passed** — 14 unit, 7 integration (including 3 sufficiency-gate tests) |
+| Retrieval evaluation | `src/scripts/eval.py`, `README.md` §6 | Hybrid 92.0% Recall@5 vs 88.0% vector-only; MRR 0.860 (benchmark on the 1,105-story snapshot) |
+| Load testing | `docs/load_test.md` | 20.4 / 37.0 / 35.4 req/s at 1 / 5 / 20 clients; p95 79 → 257 → 1,063 ms; 0% errors; 5-client p95 257 ms misses the 250 ms target (not met) |
+| AI answer quality | `docs/ai_evaluation.md`, `docs/ai_evaluation_after_gate.md`, `docs/ai_evaluation_after_prompt.md` | Before gate: correctness 0.79/2, faithfulness 0.36/2, refusal 2/6. After gate (0.40): 0.57/2, 0.93/2, refusal 6/6, consistency 9/10. After gate + prompt rewrite: 0.50/2, 0.79/2, 6/6 (negative result) |
+| ETL validation | `dw_etl_runs`, `docs/evidence/etl_audit.txt` | Latest run (id 2): 1,399 read, 1,399 facts, 0 rejected, 0 orphaned rows, 28 ms. Earlier run (id 1): 1,299 read, 1,299 facts, 0 rejected, 40 ms |
 
-The AI evaluation is the weakest result and is reported as such: retrieval-grounded
-answers are accurate when context is relevant (7/7 citations correct on the
-self-hosting question), but the refusal guardrail fails when retrieval returns
-topically adjacent material, producing unverified citations and, in one case, an
-entity confusion that attributed an Anthropic IPO price to Microsoft.
+The AI evaluation is the weakest area and is reported honestly. A pre-generation
+sufficiency gate (`MIN_TOP_SIMILARITY=0.40`, calibrated with
+`tools/calibrate_gate.py`) raised refusal accuracy from 2/6 to 6/6, consistency
+from 8/10 to 9/10, and faithfulness from 0.36/2 to 0.93/2, while correctness
+fell from 0.79/2 to 0.57/2 because some answerable questions (Q3, Q5) were
+refused. The calibration shows overlapping score ranges (Q9 0.483 vs answerable
+Q3 0.447 and Q5 0.421), so the gate cannot separate every case cleanly; Q9 is
+refused by the model, not by the gate. A follow-up prompt rewrite did not
+improve the result (correctness 0.50/2, faithfulness 0.79/2 on the same 20
+generations) and is reported as a negative result; the gate-only configuration
+remains the better measured setup. Remaining failures are mostly
+corpus-coverage/retrieval issues (Q3, Q4, Q5 are not adequately covered by the
+retrieved passages) and unverified citation–claim alignment.
 
 ## 6. ETL and analytical findings
 
@@ -140,8 +161,10 @@ exclude partial-ingestion days from trend claims.
 
 > These analytical figures were computed on the 1,115-story warehouse snapshot
 > documented in `docs/analytics.md`. The deployed corpus has since grown to
-> 1,299 stories (HN 1,151 / Lobsters 148). Re-run `tools/analytics_findings.py`
-> to refresh the figures.
+> 1,399 stories (HN 1,241 / Lobsters 158) and the latest ETL run wrote 1,399
+> facts; the index was pruned from 12,129 to 9,580 vectors (9,580 chunks). See
+> `docs/evidence/etl_audit.txt` and `docs/evidence/health.json`. Re-run
+> `tools/analytics_findings.py` to refresh the figures.
 
 ## 7. Security and privacy
 
@@ -151,8 +174,12 @@ binding; per-account quotas with admin exemption; parameterised SQL throughout;
 server-side validation of all inputs and query bounds; per-IP rate limiting on
 authentication and invitation endpoints; SSRF guard on URL summarisation; secrets
 in environment variables only, with `.env` git-ignored and `.env.example`
-committed instead. Data is public discussion content; no personal data is
-collected beyond an email address supplied for an invitation.
+committed instead. Required secrets are validated at startup: the application
+refuses to start if `ADMIN_PASSWORD` or `SESSION_SECRET` is missing or still the
+insecure default, and no default credentials remain in source. The secret scan
+of tracked files and Git history (`docs/evidence/secret_scan.txt`) found no
+matches. Data is public discussion content; no personal data is collected beyond
+an email address supplied for an invitation.
 
 ## 8. Standards and licensing
 
@@ -165,14 +192,34 @@ author.
 
 ## 9. Limitations
 
-See `README.md` §14 and `docs/ai_evaluation.md`. The three that matter most:
+See `README.md` §14 and the evaluation documents. The most important remaining
+limitations are:
 
-1. Refusal behaviour is not enforced — answers can be produced from parametric
-   knowledge when retrieval returns adjacent material.
-2. Citation–claim alignment is unverified; the pipeline does not check that a
-   cited passage supports the sentence it is attached to.
-3. The operational store is a single SQLite file on one volume, so the service
-   cannot be horizontally scaled.
+1. **Threshold-based sufficiency gating.** `MIN_TOP_SIMILARITY=0.40` refuses
+   clearly out-of-domain questions before generation, but calibration shows
+   overlapping ranges (a negative at 0.483 vs answerable questions at 0.421 and
+   0.447), so it cannot separate every case cleanly. In the post-gate run some
+   answerable questions (Q3, Q5) were refused by the model, lowering correctness
+   from 0.79 to 0.57 while refusal accuracy improved from 2/6 to 6/6.
+2. **Corpus coverage and retrieval ranking.** Some evaluation questions (Q3
+   database indexing advice, Q4 Kubernetes criticisms, Q5 remote work) do not
+   have adequate supporting passages in the current corpus/retrieved set; answers
+   can be partial or refused even when the question is labelled answerable. The
+   retrieval benchmark was measured on a 1,105-story corpus, not the current
+   1,399-story deployment.
+3. **Citation–claim alignment is unverified.** The pipeline does not check that
+   a cited passage supports the sentence it is attached to; post-generation
+   citation validation is future work.
+4. **Small evaluation sample.** The answer-quality evaluation uses 10 questions
+   × 2 runs at temperature 0.2; differences between some runs are within noise.
+5. **Index growth without automatic pruning.** Incremental ingestion can append
+   superseded vectors. The deployed index was pruned from 12,129 to 9,580
+   vectors (one per chunk), and `src/scripts/prune_index.py` exists, but pruning
+   is manual.
+6. **Single-writer deployment.** The operational store is a single SQLite file on
+   one mounted volume, so the service cannot be horizontally scaled. The load
+   test also missed its 250 ms five-client p95 target (257 ms), measured on one
+   laptop with client and server co-located.
 
 ## 10. SDG contribution
 
@@ -201,10 +248,19 @@ explain their actual contribution during the individual technical defense.
 | Artifact | Path |
 |---|---|
 | Setup, configuration, deployment | `README.md` |
+| Project proposal | `docs/project_proposal.md` |
+| API contracts and error catalogue | `docs/api_contracts.md` |
+| Demonstration script | `docs/demo.md` |
 | Retrieval evaluation | `src/scripts/eval.py`, `README.md` §6 |
 | Load and stress testing | `docs/load_test.md` |
-| AI answer-quality evaluation | `docs/ai_evaluation.md` |
+| AI answer-quality evaluation | `docs/ai_evaluation.md`, `docs/ai_evaluation_after_gate.md`, `docs/ai_evaluation_after_prompt.md` |
 | Warehouse analytics | `docs/analytics.md` |
 | Automated tests | `tests/test_system.py` |
+| Test run log | `docs/evidence/pytest.txt` |
+| Live health snapshot | `docs/evidence/health.json`, `docs/evidence/health_meta.txt` |
+| ETL audit log | `docs/evidence/etl_audit.txt` |
+| Index consistency check | `docs/evidence/index_check.txt` |
+| Secret scan | `docs/evidence/secret_scan.txt` |
+| Git snapshot | `docs/evidence/git.txt` |
 | Environment template | `.env.example` |
 | Licence and attributions | `LICENSE`, `ATTRIBUTIONS.md` |
