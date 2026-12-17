@@ -1,4 +1,3 @@
-```markdown
 # Project Proposal
 
 **Project Title:** HN-Sage — Multi-Source, Provider-Agnostic Retrieval-Augmented Generation System
@@ -107,7 +106,6 @@ large language model; real-time feeds; horizontal multi-replica scaling of the d
 
 ## 9. Initial Architecture
 
-```text
         Browser (HTML/CSS/JS, Chart.js)
                       │  HTTP + session cookie
                       ▼
@@ -127,7 +125,7 @@ large language model; real-time feeds; horizontal multi-replica scaling of the d
    Ingestion pipeline
    HN API / Lobsters API → adapters → orchestrator → chunks → FAISS + SQLite
                                                     └→ ETL → star-schema warehouse → analytics
-```
+
 
 ## 10. Evaluation Plan
 
