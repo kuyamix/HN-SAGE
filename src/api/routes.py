@@ -14,7 +14,13 @@ from fastapi.responses import StreamingResponse
 from pypdf import PdfReader
 
 from src.api.auth import current_user
-from src.config import LLM_MODEL, LLM_PROVIDER, OLLAMA_MODEL, RETRIEVAL_MODE
+from src.config import (
+    LLM_MODEL,
+    LLM_PROVIDER,
+    MIN_TOP_SIMILARITY,
+    OLLAMA_MODEL,
+    RETRIEVAL_MODE,
+)
 from src.core import llm, retrieval
 from src.core.quotas import LIMITS, check_quota, record_usage, snapshot
 from src.db import get_db
@@ -98,6 +104,7 @@ def health():
         "llm_model": f"{LLM_PROVIDER}/{active_model}",
         "source_counts": source_counts,
         "limits": LIMITS,
+        "min_top_similarity": MIN_TOP_SIMILARITY,
     }
 
 

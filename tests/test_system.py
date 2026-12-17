@@ -295,3 +295,29 @@ def test_etl_populates_warehouse_and_audits(corpus):
     assert last["stories_read"] == 3
     assert last["facts_written"] == 3
     assert last["rejected"] == 0
+
+
+# =====================================================================
+# Sufficiency gate tests
+# =====================================================================
+
+def test_sufficiency_gate_disabled_allows(monkeypatch):
+    from src.core import llm
+    monkeypatch.setattr(llm, "MIN_TOP_SIMILARITY", 0)
+    assert llm._is_sufficient([]) is True
+    assert llm._is_sufficient([{"vector_similarity": 0.1}]) is True
+
+
+def test_sufficiency_gate_rejects_no_hits_or_missing_score(monkeypatch):
+    from src.core import llm
+    monkeypatch.setattr(llm, "MIN_TOP_SIMILARITY", 0.40)
+    assert llm._is_sufficient([]) is False
+    assert llm._is_sufficient([{"vector_similarity": None}]) is False
+
+
+def test_sufficiency_gate_threshold(monkeypatch):
+    from src.core import llm
+    monkeypatch.setattr(llm, "MIN_TOP_SIMILARITY", 0.40)
+    assert llm._is_sufficient([{"vector_similarity": 0.399}]) is False
+    assert llm._is_sufficient([{"vector_similarity": 0.40}]) is True
+    assert llm._is_sufficient([{"vector_similarity": 0.9}]) is True

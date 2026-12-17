@@ -69,12 +69,17 @@ RETRIEVAL_MODE = (_env("RETRIEVAL_MODE", "hybrid") or "hybrid").lower()
 MMR_LAMBDA = float(_env("MMR_LAMBDA", "0.7"))
 
 # Sufficiency gate: refuse before calling the LLM when the best semantic match
-# is below this cosine similarity. 0 disables the gate. Calibrate with
-# tools/calibrate_gate.py before setting a value.
-MIN_TOP_SIMILARITY = float(_env("MIN_TOP_SIMILARITY", "0"))
+# is below this cosine similarity. Calibrated on the live corpus with
+# tools/calibrate_gate.py (answerable 0.421-0.686, negatives 0.321-0.483).
+MIN_TOP_SIMILARITY = float(_env("MIN_TOP_SIMILARITY", "0.40"))
 
 # --- Session & access control -----------------------------------------------
-SESSION_SECRET = _secret("SESSION_SECRET", "dev-only-insecure-session-secret-change-me")
+SESSION_SECRET = _secret("SESSION_SECRET", "")
+if not SESSION_SECRET or SESSION_SECRET.startswith("dev-only"):
+    raise RuntimeError(
+        "SESSION_SECRET must be set to a strong random value "
+        "(64+ characters, e.g. secrets.token_urlsafe(48))."
+    )
 REGISTRATION_KEY = _secret("REGISTRATION_KEY", "")
 ALLOW_REGISTRATION = bool(REGISTRATION_KEY)
 COOKIE_SECURE = (_env("COOKIE_SECURE", "auto") or "auto").lower()
@@ -83,7 +88,11 @@ LOGIN_RATE_LIMIT = int(_env("LOGIN_RATE_LIMIT", "5"))
 LOGIN_RATE_WINDOW = int(_env("LOGIN_RATE_WINDOW", "60"))
 
 ADMIN_USERNAME = _secret("ADMIN_USERNAME", "admin")
-ADMIN_PASSWORD = _secret("ADMIN_PASSWORD", "admin123")
+ADMIN_PASSWORD = _secret("ADMIN_PASSWORD", "")
+if not ADMIN_PASSWORD or ADMIN_PASSWORD == "admin123":
+    raise RuntimeError(
+        "ADMIN_PASSWORD must be set to a strong, non-default value before startup."
+    )
 
 PUBLIC_BASE_URL = (_env("PUBLIC_BASE_URL", "http://localhost:8000") or "").rstrip("/")
 
