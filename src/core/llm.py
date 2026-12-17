@@ -5,6 +5,7 @@ import httpx
 from src.config import (
     LLM_PROVIDER, OLLAMA_URL, OLLAMA_MODEL,
     LLM_BASE_URL, LLM_API_KEY, LLM_MODEL,
+    MIN_TOP_SIMILARITY,
 )
 
 # ---- Tunables ----
@@ -14,6 +15,25 @@ LLM_TEMPERATURE = 0.2
 LLM_MAX_TOKENS = 768
 LLM_TIMEOUT_S = 90
 LLM_RETRIES = 2
+
+REFUSAL_MESSAGE = "I don't have enough information in the current stories to answer that."
+
+
+def _is_sufficient(hits: list[dict]) -> bool:
+    """Pre-generation sufficiency gate.
+
+    Refuse before spending a generation call when the best semantic match is
+    too weak. MIN_TOP_SIMILARITY <= 0 disables the gate.
+    """
+    if MIN_TOP_SIMILARITY <= 0:
+        return True
+    sims = [
+        h.get("vector_similarity")
+        for h in hits
+        if h.get("vector_similarity") is not None
+    ]
+    return bool(sims) and max(sims) >= MIN_TOP_SIMILARITY
+
 
 SYSTEM_PROMPT = """You are an expert research assistant that analyzes Hacker News discussions.
 
@@ -154,20 +174,20 @@ async def _stream_openai(client: httpx.AsyncClient, system: str, user: str):
 
 async def stream_llm_response(query: str, hits: list[dict]):
     """Async generator yielding newline-delimited JSON events."""
+    is_summary = "Summarize the following article" in query
+
+    # Pre-generation sufficiency gate: refuse before calling the LLM when
+    # retrieval returned nothing or the best semantic match is too weak.
+    if not is_summary and (not hits or not _is_sufficient(hits)):
+        yield _sse({"type": "sources", "data": []})
+        yield _sse({"type": "token", "data": REFUSAL_MESSAGE})
+        yield _sse({"type": "done"})
+        return
+
     system, user = build_prompt(query, hits)
 
     # Send sources immediately so the UI can render them
     yield _sse({"type": "sources", "data": _public_sources(hits)})
-
-    # FIX: Only short-circuit if this is a RAG query with NO hits.
-    # If it's a summarization task, we WANT to proceed even with 0 hits.
-    if not hits and "Summarize the following article" not in query:
-        yield _sse({
-            "type": "token",
-            "data": "I don't have enough information in the current stories to answer that.",
-        })
-        yield _sse({"type": "done"})
-        return
 
     streamer = _stream_ollama if LLM_PROVIDER == "ollama" else _stream_openai
 

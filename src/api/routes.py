@@ -4,6 +4,7 @@ import ipaddress
 import json
 import logging
 import socket
+from statistics import median
 from urllib.parse import urlparse
 
 import requests
@@ -260,43 +261,89 @@ def summarize_url(request: Request, url: str):
 @router.get("/analytics")
 def analytics(limit: int = Query(15, ge=1, le=100), source: str | None = None):
     with get_db() as conn:
-        source_counts = conn.execute("""
-            SELECT ds.source_name, COUNT(*) AS count
-            FROM dw_fact_stories f
-            JOIN dw_dim_source ds ON f.source_key = ds.source_key
-            GROUP BY ds.source_name
-        """).fetchall()
-
-        top_authors = conn.execute("""
-            SELECT da.username, SUM(f.score) AS total_score, COUNT(*) AS stories
-            FROM dw_fact_stories f
-            JOIN dw_dim_author da ON f.author_key = da.author_key
-            GROUP BY da.username
-            ORDER BY total_score DESC
-            LIMIT 5
-        """).fetchall()
-
-        fact_query = """
+        fact_rows = conn.execute("""
             SELECT f.story_id, f.title, f.score, f.num_comments,
                    da.username, ds.source_name, dt.year, dt.month, dt.day
             FROM dw_fact_stories f
             JOIN dw_dim_author da ON f.author_key = da.author_key
             JOIN dw_dim_source ds ON f.source_key = ds.source_key
             JOIN dw_dim_time dt ON f.time_key = dt.time_key
-        """
-        params: list = []
+            WHERE (? IS NULL OR ds.source_name = ?)
+            ORDER BY dt.year DESC, dt.month DESC, dt.day DESC, f.score DESC
+            LIMIT ?
+        """, (source, source, limit)).fetchall()
 
-        if source:
-            fact_query += " WHERE ds.source_name = ?"
-            params.append(source)
+        stat_rows = conn.execute("""
+            SELECT f.score, f.num_comments, da.username, ds.source_name
+            FROM dw_fact_stories f
+            JOIN dw_dim_author da ON f.author_key = da.author_key
+            JOIN dw_dim_source ds ON f.source_key = ds.source_key
+            WHERE (? IS NULL OR ds.source_name = ?)
+        """, (source, source)).fetchall()
 
-        fact_query += " ORDER BY dt.year DESC, dt.month DESC, dt.day DESC, f.score DESC LIMIT ?"
-        params.append(limit)
+    total = len(stat_rows)
 
-        recent_facts = conn.execute(fact_query, params).fetchall()
+    # Per-source summary. Reporting medians alongside means is a deliberate
+    # decision from docs/analytics.md: engagement is strongly right-skewed,
+    # so the mean is driven by a few viral threads and describes no typical story.
+    by_source: dict[str, dict[str, list[int]]] = {}
+    for r in stat_rows:
+        bucket = by_source.setdefault(r["source_name"], {"scores": [], "comments": []})
+        bucket["scores"].append(r["score"] or 0)
+        bucket["comments"].append(r["num_comments"] or 0)
+
+    sources = []
+    for name, bucket in sorted(by_source.items(), key=lambda kv: -len(kv[1]["scores"])):
+        n = len(bucket["scores"])
+        sources.append({
+            "source_name": name,
+            "count": n,
+            "share_pct": round(100.0 * n / total, 1) if total else 0.0,
+            "mean_score": round(sum(bucket["scores"]) / n, 1),
+            "median_score": round(median(bucket["scores"]), 1),
+            "mean_comments": round(sum(bucket["comments"]) / n, 1),
+            "median_comments": round(median(bucket["comments"]), 1),
+        })
+
+    # Corpus-level engagement concentration.
+    all_comments = sorted(r["num_comments"] or 0 for r in stat_rows)
+    total_comments = sum(all_comments)
+    top_decile_n = max(1, len(all_comments) // 10)
+    engagement = {
+        "total_stories": total,
+        "total_comments": total_comments,
+        "median_comments": round(median(all_comments), 1) if all_comments else 0.0,
+        "zero_comment_pct": round(
+            100.0 * sum(1 for c in all_comments if c == 0) / total, 1
+        ) if total else 0.0,
+        "top_decile_comment_pct": round(
+            100.0 * sum(all_comments[-top_decile_n:]) / total_comments, 1
+        ) if total_comments else 0.0,
+    }
+
+    # Author comparison normalised per story (median score per submission).
+    # Authors with fewer than two stories are excluded so a single viral
+    # submission cannot dominate the ranking (Finding 3 in docs/analytics.md).
+    by_author: dict[str, list[int]] = {}
+    for r in stat_rows:
+        by_author.setdefault(r["username"], []).append(r["score"] or 0)
+
+    authors = []
+    for username, scores in by_author.items():
+        if len(scores) < 2:
+            continue
+        authors.append({
+            "username": username,
+            "stories": len(scores),
+            "median_score": round(median(scores), 1),
+            "mean_score": round(sum(scores) / len(scores), 1),
+            "total_score": sum(scores),
+        })
+    authors.sort(key=lambda a: (a["median_score"], a["stories"]), reverse=True)
 
     return {
-        "sources": [dict(r) for r in source_counts],
-        "top_authors": [dict(r) for r in top_authors],
-        "recent_facts": [dict(r) for r in recent_facts],
+        "sources": sources,
+        "engagement": engagement,
+        "top_authors": authors[:5],
+        "recent_facts": [dict(r) for r in fact_rows],
     }

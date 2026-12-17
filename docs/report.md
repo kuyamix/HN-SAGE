@@ -32,7 +32,7 @@ duplicating them.
 
 | ID | Requirement | Evidence |
 |---|---|---|
-| NFR1 | p95 search latency below 250 ms at expected load (5 clients) | `docs/load_test.md`: 257 ms overall, 314 ms for `/search` |
+| NFR1 | p95 search latency below 250 ms at expected load (5 clients) | **Not met** — `docs/load_test.md`: 257 ms overall, 314 ms for `/search` |
 | NFR2 | No request failures at 20 concurrent clients | 0.0% error rate, `docs/load_test.md` |
 | NFR3 | No credentials in version control | `.gitignore`, `.env.example`, secret scan of history |
 | NFR4 | State survives redeployment | volume at `/data`; `/health` row counts unchanged across redeploy |
@@ -112,10 +112,10 @@ Findings were recorded as tests where possible.
 | Area | Evidence | Result |
 |---|---|---|
 | Unit and integration tests | `tests/test_system.py` | **18 passed** — 11 unit, 7 integration |
-| Retrieval evaluation | `src/scripts/eval.py`, `docs/evaluation.md` | Hybrid 92.0% Recall@5 vs 88.0% vector-only; MRR 0.860 |
+| Retrieval evaluation | `src/scripts/eval.py`, `README.md` §6 | Hybrid 92.0% Recall@5 vs 88.0% vector-only; MRR 0.860 |
 | Load testing | `docs/load_test.md` | 20.4 / 37.0 / 35.4 req/s at 1 / 5 / 20 clients; p95 79 → 257 → 1,063 ms; 0% errors |
 | AI answer quality | `docs/ai_evaluation.md` | Correctness 0.79/2, faithfulness 0.36/2, refusal accuracy 2/6, consistency 8/10 |
-| ETL validation | `dw_etl_runs`, §6 below | 1,115 read, 0 rejected, 1,115 facts, 0 orphaned rows, 94 ms |
+| ETL validation | `dw_etl_runs`, §6 below | 1,299 read, 0 rejected, 1,299 facts, 0 orphaned rows, 40 ms |
 
 The AI evaluation is the weakest result and is reported as such: retrieval-grounded
 answers are accurate when context is relevant (7/7 citations correct on the
@@ -125,7 +125,7 @@ entity confusion that attributed an Anthropic IPO price to Microsoft.
 
 ## 6. ETL and analytical findings
 
-ETL validation and warehouse results are in `docs/analytics.md` §5, summarised:
+ETL validation and warehouse results are in `docs/analytics.md`, summarised:
 
 | Finding | Measurement |
 |---|---|
@@ -137,6 +137,11 @@ ETL validation and warehouse results are in `docs/analytics.md` §5, summarised:
 Decision taken: report medians rather than means; treat Lobsters as supplementary
 until ingested at comparable depth; normalise author comparisons per story;
 exclude partial-ingestion days from trend claims.
+
+> These analytical figures were computed on the 1,115-story warehouse snapshot
+> documented in `docs/analytics.md`. The deployed corpus has since grown to
+> 1,299 stories (HN 1,151 / Lobsters 148). Re-run `tools/analytics_findings.py`
+> to refresh the figures.
 
 ## 7. Security and privacy
 
@@ -184,20 +189,19 @@ system and makes no claims to authoritative answers.
 
 | Member | Responsibilities | Evidence |
 |---|---|---|
-| <NAME 1> | Retrieval, ingestion, AI integration, evaluation | commits `…`, `docs/evaluation.md`, `docs/ai_evaluation.md` |
-| <NAME 2> | API, authentication, deployment | commits `…` |
-| <NAME 3> | Warehouse, ETL, analytics | commits `…`, `docs/analytics.md` |
-| <NAME 4> | Frontend, testing, documentation | commits `…`, `tests/`, `docs/load_test.md` |
+| **Ern Laurence Santos** | Project lead and primary developer — architecture; full-stack implementation (FastAPI backend, JavaScript/HTML/CSS frontend); operational database and migrations; ETL and star-schema warehouse; hybrid retrieval (FAISS + BM25, RRF, MMR); RAG pipeline and LLM integration; authentication, invite workflow and quotas; admin panel; analytics; automated tests, load-test and evaluation tooling; Railway deployment; project documentation. | Repository source (`src/`, `static/`, `migrations/`, `tests/`, `tools/`), `README.md`, `docs/` |
+| **Archie Colinares** | Minor contribution — participated in early requirements discussion and manually tested the invite-request/registration flow on the deployed application, reporting issues for correction. | Manual verification of the `/request-invite` → admin approval → `/register?invite=…` flow |
+| **Herald Lisondra** | Minor contribution — assisted with manual testing of the search and Ask AI flows and reviewed the documentation for clarity and typographical errors. | Manual verification of the search and Ask AI flows; documentation review |
 
-Replace with the actual split. If the project was individual, state that
-explicitly and map each row to yourself — the rubric still expects evidence.
+Repository commits were authored by Ern Laurence Santos. Each member can
+explain their actual contribution during the individual technical defense.
 
 ## 12. Evidence index
 
 | Artifact | Path |
 |---|---|
 | Setup, configuration, deployment | `README.md` |
-| Retrieval evaluation | `docs/evaluation.md` |
+| Retrieval evaluation | `src/scripts/eval.py`, `README.md` §6 |
 | Load and stress testing | `docs/load_test.md` |
 | AI answer-quality evaluation | `docs/ai_evaluation.md` |
 | Warehouse analytics | `docs/analytics.md` |

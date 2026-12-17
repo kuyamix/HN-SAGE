@@ -426,14 +426,49 @@ async function loadAnalytics() {
     if (!res.ok) throw new Error(await readError(res));
     const data = await res.json();
 
+    const sourceRows = data.sources.map((s) => `
+      <tr>
+        <td><span class="source-badge ${s.source_name}">${s.source_name === "hn" ? "Hacker News" : "Lobsters"}</span></td>
+        <td style="text-align:right;">${s.count}</td>
+        <td style="text-align:right;">${s.share_pct}%</td>
+        <td style="text-align:right;font-weight:600;">${s.median_score}</td>
+        <td style="text-align:right;color:var(--muted);">${s.mean_score}</td>
+        <td style="text-align:right;font-weight:600;">${s.median_comments}</td>
+        <td style="text-align:right;color:var(--muted);">${s.mean_comments}</td>
+      </tr>`).join("");
+
+    const e = data.engagement;
+
     listContainer.innerHTML = `
       <div style="padding: 24px;">
-        <h2 style="margin-bottom: 24px; font-size: 1.1rem; letter-spacing: -0.02em;">Data Warehouse Insights</h2>
+        <h2 style="margin-bottom: 8px; font-size: 1.1rem; letter-spacing: -0.02em;">Data Warehouse Insights</h2>
+        <p style="margin:0 0 24px; color:var(--muted); font-size:0.85rem;">
+          Summary statistics report medians because engagement is strongly right-skewed;
+          author comparison is normalised per story (median score per submission).
+        </p>
 
         <div class="dashboard-grid">
           <div class="chart-card"><h3>Stories by Source</h3><canvas id="sourceChart"></canvas></div>
-          <div class="chart-card"><h3>Top Authors by Score</h3><canvas id="authorChart"></canvas></div>
+          <div class="chart-card"><h3>Top Authors by Median Score per Story</h3><canvas id="authorChart"></canvas></div>
         </div>
+
+        <div class="table-container" style="margin-bottom:24px;">
+          <table>
+            <thead><tr>
+              <th>Source</th><th style="text-align:right;">Stories</th><th style="text-align:right;">Share</th>
+              <th style="text-align:right;">Median score</th><th style="text-align:right;">Mean score</th>
+              <th style="text-align:right;">Median comments</th><th style="text-align:right;">Mean comments</th>
+            </tr></thead>
+            <tbody>
+              ${sourceRows || '<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--muted);">No data found.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+
+        <p style="margin:-8px 0 24px; color:var(--muted); font-size:0.85rem;">
+          Total comments: ${e.total_comments.toLocaleString()} · median comments per story: ${e.median_comments} ·
+          stories with zero comments: ${e.zero_comment_pct}% · top 10% of stories hold ${e.top_decile_comment_pct}% of comments.
+        </p>
 
         <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:16px;">
           <h3 style="font-size:0.9rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;margin:0;">Data Explorer</h3>
@@ -501,7 +536,20 @@ async function loadAnalytics() {
           borderWidth: 0,
         }],
       },
-      options: { cutout: "70%", plugins: { legend: { position: "bottom" } } },
+      options: {
+        cutout: "70%",
+        plugins: {
+          legend: { position: "bottom" },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => {
+                const s = data.sources[ctx.dataIndex];
+                return `${ctx.label}: ${s.count} stories (${s.share_pct}%)`;
+              },
+            },
+          },
+        },
+      },
     });
 
     authorChartInstance = new Chart(document.getElementById("authorChart"), {
@@ -509,13 +557,26 @@ async function loadAnalytics() {
       data: {
         labels: data.top_authors.map((a) => a.username),
         datasets: [{
-          label: "Total Score",
-          data: data.top_authors.map((a) => a.total_score),
+          label: "Median score per story",
+          data: data.top_authors.map((a) => a.median_score),
           backgroundColor: "#3b82f6",
           borderRadius: 4,
         }],
       },
-      options: { indexAxis: "y", plugins: { legend: { display: false } } },
+      options: {
+        indexAxis: "y",
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              afterLabel: (ctx) => {
+                const a = data.top_authors[ctx.dataIndex];
+                return `${a.stories} stories · mean ${a.mean_score} · total ${a.total_score}`;
+              },
+            },
+          },
+        },
+      },
     });
   } catch (err) {
     renderError(err.message);

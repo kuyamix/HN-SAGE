@@ -68,6 +68,11 @@ AUTO_INGEST = (_env("AUTO_INGEST", "1") or "1").lower() in ("1", "true", "yes")
 RETRIEVAL_MODE = (_env("RETRIEVAL_MODE", "hybrid") or "hybrid").lower()
 MMR_LAMBDA = float(_env("MMR_LAMBDA", "0.7"))
 
+# Sufficiency gate: refuse before calling the LLM when the best semantic match
+# is below this cosine similarity. 0 disables the gate. Calibrate with
+# tools/calibrate_gate.py before setting a value.
+MIN_TOP_SIMILARITY = float(_env("MIN_TOP_SIMILARITY", "0"))
+
 # --- Session & access control -----------------------------------------------
 SESSION_SECRET = _secret("SESSION_SECRET", "dev-only-insecure-session-secret-change-me")
 REGISTRATION_KEY = _secret("REGISTRATION_KEY", "")

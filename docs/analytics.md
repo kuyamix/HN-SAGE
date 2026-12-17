@@ -121,6 +121,7 @@ Taken together the measurements support four concrete decisions: **report median
 rather than means**; **treat Lobsters as supplementary until ingested at
 comparable depth**; **normalize author comparisons per story**; and **exclude
 partial-ingestion days from trend analysis**. Each follows from a measured
-distribution rather than from assumption, and each is visible in the dashboard's
-current summary statistics (which rank authors by total score and display mean
-counts) — the report recommends changing both.
+distribution rather than from assumption. The dashboard implements the first
+three: it shows median and mean values side by side and ranks authors by median
+score per story (requiring at least two stories per author), rather than by total
+accumulated points.

@@ -801,7 +801,7 @@ The administrator account is initialized using environment variables.
 | Field | Source |
 |---|---|
 | Username | `ADMIN_USERNAME` (default: `admin`) |
-| Password | `ADMIN_PASSWORD` (default: `admin123`) |
+| Password | `ADMIN_PASSWORD` — required; set a strong, unique value in `.env` before starting |
 
 The configured administrator password is reconciled on every startup. If the stored password hash does not match the configured value, it is updated.
 
@@ -948,7 +948,7 @@ HN-Sage uses environment variables to configure its inference provider, retrieva
 | `HF_HOME` | System default | Embedding-model cache directory. |
 | `SESSION_SECRET` | Development default | Secret used for signing session cookies. |
 | `ADMIN_USERNAME` | `admin` | Seeded administrator username. |
-| `ADMIN_PASSWORD` | `admin123` | Administrator password, reconciled at startup. |
+| `ADMIN_PASSWORD` | (required — set a strong value) | Administrator password, reconciled at startup. The built-in fallback is insecure; never deploy with it. |
 | `REGISTRATION_KEY` | Empty | If set, enables key-based public registration. |
 | `COOKIE_SECURE` | `auto` | `auto`, `true`, or `false` for the cookie Secure flag. |
 | `PUBLIC_BASE_URL` | `http://localhost:8000` | Origin used in invitation links. |

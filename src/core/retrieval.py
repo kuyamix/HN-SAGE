@@ -248,11 +248,20 @@ def hybrid_search(query, k=5, pool=DEFAULT_POOL):
     with get_db() as conn:
         rows = get_story_rows(conn, top_ids)
 
+    all_vecs = state.get("all_vectors")
+    pair_to_row = state.get("pair_to_row", {})
+
     hits = []
     for sid in top_ids:
         if sid not in rows:
             continue
         _, cidx, doc = payload[sid]
-        # similarity is now a normalized rank score in [0, 1] -- consistent across modes
-        hits.append(to_hit(rows[sid], relevance[sid], cidx, doc))
+        hit = to_hit(rows[sid], relevance[sid], cidx, doc)
+        row = pair_to_row.get((sid, cidx))
+        if all_vecs is not None and row is not None:
+            hit["vector_similarity"] = round(float(np.dot(qvec[0], all_vecs[row])), 3)
+        else:
+            hit["vector_similarity"] = None
+        # similarity is a normalized rank score in [0, 1] -- consistent across modes
+        hits.append(hit)
     return hits
