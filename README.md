@@ -92,6 +92,7 @@ The system follows a structured processing pipeline:
 | Provider Abstraction | Supports local Ollama inference and cloud-based compatible API providers. |
 | Streaming Generation | Progressively delivers AI responses using NDJSON. |
 | Source References | Provides references to discussions used during answer generation. |
+| Sufficiency Gate | Refuses clearly out-of-domain questions before calling the LLM when the best semantic match is below a calibrated threshold. |
 | Article Summarization | Extracts content from supported HTML and PDF URLs for on-demand summarization. |
 
 ### 2.2 Data Engineering and Advanced Database Systems
@@ -482,17 +483,17 @@ Each execution appends a record to `dw_etl_runs` (migration `008`). The audit re
 
 This makes ETL execution history traceable and helps identify incomplete or failed loads.
 
-**Recorded ETL execution:**
+**Recorded ETL execution (latest run, id 2):**
 
 | Metric | Result |
 |---|---:|
-| Stories read | 1,299 |
+| Stories read | 1,399 |
 | Rejected rows | 0 |
-| Facts loaded | 1,299 |
+| Facts loaded | 1,399 |
 | Orphaned rows | 0 |
-| Execution time | 40 ms |
+| Execution time | 28 ms |
 
-These figures represent the recorded execution, not a guaranteed runtime for every subsequent run.
+An earlier run (id 1, 2026-12-09) recorded 1,299 stories read, 1,299 facts loaded, 0 rejected, in 40 ms. Both rows remain in `dw_etl_runs`; see `docs/evidence/etl_audit.txt`. These figures represent recorded executions, not guaranteed runtimes for every subsequent run.
 
 ### 5.5 Analytics Dashboard
 
@@ -501,7 +502,8 @@ The analytics dashboard uses Chart.js to visualize information from the data war
 Its capabilities include:
 
 - Source distribution charts.
-- Top-author visualizations.
+- Top-author visualizations (ranked by median score per story; authors with at least two stories).
+- Median and mean summary statistics.
 - Filterable analytical records.
 - Warehouse-backed data exploration.
 
@@ -510,6 +512,8 @@ The warehouse provides a structured environment for reporting without requiring 
 ### 5.6 Analytical Findings
 
 Four measurements were taken from the warehouse and interpreted. The full tables and methodology are documented in [`docs/analytics.md`](docs/analytics.md).
+
+The figures below come from the dated 1,115-story analytics snapshot in `docs/analytics.md`.
 
 | Finding | Measurement |
 |---|---|
@@ -546,7 +550,7 @@ Relevance is matched against expected titles, URLs, or retrieved passages.
 
 **Evaluation corpus:** The benchmark was recorded against 1,105 stories and 7,638 indexed passages.
 
-The deployed instance has since grown to 1,299 stories and 8,775 passages. The benchmark therefore describes the evaluation corpus at the time of measurement, not a newly evaluated version of the current deployment.
+The deployed instance has since grown to 1,399 stories and 9,580 passages (1,241 Hacker News / 158 Lobsters); the FAISS index was pruned to 9,580 vectors (one per chunk). The benchmark therefore describes the evaluation corpus at the time of measurement, not a newly evaluated version of the current deployment.
 
 ### 6.2 Results Analysis
 
@@ -598,10 +602,22 @@ HN-Sage/
 |
 |-- docs/
 |   |-- analytics.md            # Warehouse findings and interpretation
-|   |-- ai_evaluation.md        # Answer-quality evaluation
+|   |-- ai_evaluation.md        # Answer-quality evaluation (before + gate comparison)
+|   |-- ai_evaluation_after.md  # Post-gate evaluation
+|   |-- api_contracts.md        # Endpoint contracts and error catalogue
+|   |-- demo.md                 # 10-step demonstration script
 |   |-- evaluation.md           # Retrieval evaluation methodology
 |   |-- load_test.md            # Load and stress test results
-|   `-- report.md               # Consolidated technical documentation
+|   |-- project_proposal.md     # Project proposal
+|   |-- report.md               # Consolidated technical documentation
+|   `-- evidence/               # Reproducible evidence logs
+|       |-- README.md
+|       |-- etl_audit.txt
+|       |-- health.json
+|       |-- health_meta.txt
+|       |-- index_check.txt
+|       |-- pytest.txt
+|       `-- secret_scan.txt
 |
 |-- migrations/                 # Versioned SQL migrations
 |   |-- 000_init_v1.sql
@@ -644,6 +660,7 @@ HN-Sage/
 |       |-- eval.py             # Retrieval evaluation
 |       |-- invite.py           # CLI invitation management
 |       |-- admin_password.py   # Reconcile administrator credentials
+|       |-- prune_index.py      # Remove superseded vectors from FAISS
 |       `-- rebuild_index.py    # Rebuild FAISS from the chunk table
 |
 |-- static/
@@ -662,7 +679,10 @@ HN-Sage/
 |   |-- analytics_findings.py   # Generate analytics findings
 |   |-- apply_ai_scores.py      # Apply answer-evaluation scores
 |   |-- build_seed.py           # Portable deployment snapshot
+|   |-- calibrate_gate.py       # Calibrate MIN_TOP_SIMILARITY
 |   |-- check_index.py          # Verify FAISS and database consistency
+|   |-- collect_evidence.py     # Capture evidence logs and health snapshot
+|   |-- etl_audit.py            # Print latest dw_etl_runs rows
 |   |-- eval_answers.py         # Answer-quality evaluation
 |   `-- load_test.py            # Load testing
 |
@@ -726,6 +746,8 @@ Dependency versions are pinned to improve reproducibility across development mac
 ### 8.5 Configure Environment Variables
 
 Create a `.env` file in the project root directory. A complete template is provided in `.env.example`.
+
+`SESSION_SECRET` and `ADMIN_PASSWORD` are **required**: the application refuses to start if either is missing or still the insecure default.
 
 **Local inference configuration:**
 
@@ -807,7 +829,7 @@ The configured administrator password is reconciled on every startup. If the sto
 
 Changing `ADMIN_PASSWORD` and restarting the application is sufficient to rotate the administrator password.
 
-The application logs a warning if the default password is still in use. Never expose a public deployment with the default administrator password.
+The application refuses to start if `ADMIN_PASSWORD` or `SESSION_SECRET` is missing or still the insecure default. Never expose a public deployment with default credentials.
 
 If the database is empty, the application performs a small bootstrap ingestion and then begins its scheduled ingestion process.
 
@@ -861,6 +883,7 @@ COOKIE_SECURE=auto
 
 RETRIEVAL_MODE=hybrid
 MMR_LAMBDA=0.7
+MIN_TOP_SIMILARITY=0.40
 AUTO_INGEST=0
 INGEST_LIMIT=150
 COMMENTS_PER_STORY=10
@@ -883,17 +906,17 @@ This ensures that application data and the downloaded embedding model survive re
 
 If the persistent volume is missing, startup aborts with an explanatory error rather than silently writing to the container's ephemeral filesystem.
 
-The deployed instance currently holds:
+The deployed instance currently holds (dated snapshot):
 
 | Metric | Count |
 |---|---:|
-| Stories | 1,299 |
-| Passages | 8,775 |
-| Indexed vectors | 11,011 |
-| Hacker News stories | 1,151 |
-| Lobsters stories | 148 |
+| Stories | 1,399 |
+| Passages | 9,580 |
+| Indexed vectors | 9,580 |
+| Hacker News stories | 1,241 |
+| Lobsters stories | 158 |
 
-The vector count exceeds the passage count because incremental ingestion can append new vectors without pruning superseded entries. See [§14.1](#141-current-limitations).
+The index was pruned on 2026-12-18 from 12,129 vectors to 9,580 vectors, so it now holds one vector per current chunk. Repeated incremental ingestion can append new vectors without pruning superseded entries until the next prune. See [§14.1](#141-current-limitations). `/health` exposes the active sufficiency threshold as `min_top_similarity`.
 
 **First-run sequence**
 
@@ -901,7 +924,7 @@ The vector count exceeds the passage count because incremental ingestion can app
 2. Reconcile the administrator account.
 3. Bootstrap ten stories if the database is empty.
 4. Load the retrieval engine.
-5. Start the hourly refresh loop.
+5. Start the hourly refresh loop (only when `AUTO_INGEST=1`).
 6. Perform bulk ingestion from the administration panel.
 7. Rebuild the warehouse through the ETL operation.
 
@@ -938,6 +961,7 @@ HN-Sage uses environment variables to configure its inference provider, retrieva
 | `EMBED_MODEL` | `all-MiniLM-L6-v2` | Sentence-transformer model. |
 | `RETRIEVAL_MODE` | `hybrid` | Selects `hybrid`, `vector`, or `bm25`. |
 | `MMR_LAMBDA` | `0.7` | Relevance/diversity balance. |
+| `MIN_TOP_SIMILARITY` | `0.40` | Sufficiency gate: refuse before the LLM when the best vector cosine is below this (`0` disables). |
 | `INGEST_LIMIT` | `300` | Stories fetched per ingestion run. |
 | `COMMENTS_PER_STORY` | `10` | Maximum comments retained per story. |
 | `AUTO_INGEST` | `1` | Enables hourly background refresh; set `0` to disable. |
@@ -946,9 +970,9 @@ HN-Sage uses environment variables to configure its inference provider, retrieva
 | `HN_INDEX` | `data/hn.faiss` | FAISS index path. |
 | `HN_IDS` | `data/ids.json` | Ingested-ID cache path. |
 | `HF_HOME` | System default | Embedding-model cache directory. |
-| `SESSION_SECRET` | Development default | Secret used for signing session cookies. |
+| `SESSION_SECRET` | Required | Secret used for signing session cookies; startup fails if missing or the development default. |
 | `ADMIN_USERNAME` | `admin` | Seeded administrator username. |
-| `ADMIN_PASSWORD` | (required — set a strong value) | Administrator password, reconciled at startup. The built-in fallback is insecure; never deploy with it. |
+| `ADMIN_PASSWORD` | Required | Administrator password, reconciled at startup; startup fails if missing or the insecure default. |
 | `REGISTRATION_KEY` | Empty | If set, enables key-based public registration. |
 | `COOKIE_SECURE` | `auto` | `auto`, `true`, or `false` for the cookie Secure flag. |
 | `PUBLIC_BASE_URL` | `http://localhost:8000` | Origin used in invitation links. |
@@ -1037,7 +1061,7 @@ HN-Sage exposes API endpoints for authentication, discussion retrieval, search, 
 | Method | Endpoint | Description |
 |---|---|---|
 | GET | `/` | Main application shell; requires a session. |
-| GET | `/health` | Service status, vector count, database counts, and active model. |
+| GET | `/health` | Service status, vector count, database counts, active model, and sufficiency threshold. |
 | GET | `/stories?limit=` | Retrieves recent stories across supported sources. |
 | GET | `/search?q=&k=` | Performs retrieval against the local index. |
 | GET | `/ask/stream?q=&k=` | Streams a RAG response as NDJSON with citations. |
@@ -1082,7 +1106,7 @@ Run the test suite:
 python -m pytest tests -v
 ```
 
-**Recorded result: 18 tests passing — 11 unit tests and 7 integration tests.**
+**Recorded result: 21 tests passing — 14 unit tests and 7 integration tests.**
 
 Coverage includes:
 
@@ -1095,6 +1119,7 @@ Coverage includes:
 - ETL row validation and warehouse loading.
 - Health endpoint and authentication behavior.
 - Protected application routes and search results.
+- Sufficiency gate threshold behavior (disabled, missing score, below/above threshold).
 
 ### 11.2 Retrieval Evaluation
 
@@ -1118,6 +1143,8 @@ python tools/load_test.py --base-url http://127.0.0.1:8000 --levels 1,5,20 --dur
 
 Three conditions were tested: 1, 5, and 20 concurrent clients. The highest condition represents a stress case at 20 times the expected baseline load.
 
+The recorded run was executed locally on a Lenovo Y50 (Intel Core i7-4710HQ @ 2.50 GHz, 16 GB RAM, 64-bit Windows) with client and server on the same machine; see [`docs/load_test.md`](docs/load_test.md) for the full setup and workload mix.
+
 | Clients | Throughput | p50 | p95 | Errors |
 |---:|---:|---:|---:|---:|
 | 1 | 20.4 req/s | 49 ms | 79 ms | 0.0% |
@@ -1125,6 +1152,8 @@ Three conditions were tested: 1, 5, and 20 concurrent clients. The highest condi
 | 20 | 35.4 req/s | 579 ms | 1,063 ms | 0.0% |
 
 Throughput peaks at five clients and declines slightly at twenty, while latency increases substantially. No errors were recorded during the test.
+
+The five-client p95 of 257 ms exceeds the 250 ms target in `docs/report.md` §1.2 and is documented as **not met**.
 
 This suggests that the application begins to experience resource contention under higher concurrency, even though requests continue to complete successfully.
 
@@ -1146,20 +1175,17 @@ The evaluation uses ten questions:
 
 **Recorded results:**
 
-| Metric | Result |
-|---|---:|
-| Correctness | 0.79 / 2 |
-| Faithfulness | 0.36 / 2 |
-| Refusal Accuracy | 2 / 6 |
-| Consistency | 8 / 10 |
+| Metric | Before gate | After gate (`MIN_TOP_SIMILARITY=0.40`) |
+|---|---:|---:|
+| Correctness | 0.79 / 2 | 0.57 / 2 |
+| Faithfulness | 0.36 / 2 | 0.93 / 2 |
+| Refusal accuracy | 2 / 6 | 6 / 6 |
+| Consistency | 8 / 10 | 9 / 10 |
+| Fully faithful answers | 1 / 20 | 2 / 20 |
 
-The results reveal an important distinction between retrieval performance and answer quality.
+The pre-generation sufficiency gate refuses clearly out-of-domain questions before calling the LLM. It improved refusal accuracy, faithfulness and consistency, but lowered correctness because some answerable questions (Q3, Q5) were refused. Calibration (`tools/calibrate_gate.py`) showed overlapping score ranges (Q9 0.483 vs answerable Q3 0.447 and Q5 0.421), so a threshold cannot separate every negative from every answerable question. Citation–claim alignment and coverage remain open improvement areas.
 
-Although hybrid retrieval performs well on the golden dataset, the generated answers do not consistently remain faithful to the retrieved evidence. The negative-control results also indicate that unsupported questions are not always handled appropriately.
-
-These findings identify answer grounding, refusal behavior, and prompt construction as important areas for future improvement.
-
-Full results and methodology are available in [`docs/ai_evaluation.md`](docs/ai_evaluation.md).
+Full results and methodology are available in [`docs/ai_evaluation.md`](docs/ai_evaluation.md) and [`docs/ai_evaluation_after.md`](docs/ai_evaluation_after.md).
 
 ---
 
@@ -1241,7 +1267,8 @@ HTTP-only cookies help reduce exposure of session credentials to certain client-
 - Store API keys and session secrets in environment variables.
 - Never commit `.env` files to version control.
 - Replace development credentials before deployment.
-- Change the default administrator password.
+- Set a strong administrator password in the environment.
+- The application refuses to start if `ADMIN_PASSWORD` or `SESSION_SECRET` is missing or still the insecure default.
 - Avoid exposing API credentials in frontend JavaScript.
 - Use HTTPS and appropriate cookie security settings in production.
 
@@ -1278,7 +1305,7 @@ The current golden dataset contains 25 queries. A larger dataset with graded rel
 
 **Answer Grounding and Refusal Behavior**
 
-The answer-quality evaluation shows that retrieved context does not always translate into faithful generated answers. More reliable evidence attribution, stricter context handling, and improved refusal logic are needed.
+The answer-quality evaluation showed weak grounding and refusal behaviour in the initial run (faithfulness 0.36/2, refusal 2/6). A pre-generation sufficiency gate (`MIN_TOP_SIMILARITY=0.40`) raised faithfulness to 0.93/2 and refusal accuracy to 6/6 in the post-gate run, but correctness fell from 0.79/2 to 0.57/2 because the model also refused some answerable questions (Q3, Q5). Citation–claim alignment and answer coverage still need improvement.
 
 **Cross-Source Deduplication**
 
@@ -1294,30 +1321,29 @@ When a chunk's content changes, its row is replaced and a new vector is appended
 
 Repeated ingestion can therefore accumulate superseded vector entries.
 
-The deployed index currently contains:
+Before pruning, the deployed index held 12,129 vectors for 9,580 chunks (2,549 superseded entries, 21.0%). The index was pruned on 2026-12-18 to 9,580 vectors matching 9,580 current chunk rows (0 superseded entries).
 
-| Metric | Count |
-|---|---:|
-| Indexed vectors | 11,011 |
-| Current chunk rows | 8,775 |
-| Superseded entries | 2,236 |
-| Superseded share | 20.3% |
-
-Retrieval can still resolve mappings to current text, but the index is larger than necessary. The vector count should therefore not be interpreted as the number of unique current passages.
+Retrieval can still resolve mappings to current text, but if the index is not pruned it grows larger than necessary. The vector count should therefore not be interpreted as the number of unique current passages without checking.
 
 `PRUNE_REBUILD_THRESHOLD` is declared but is not currently applied.
 
-The repair mechanism is:
+The repair mechanisms are:
+
+```bash
+python -m src.scripts.prune_index
+```
+
+which keeps only the latest vector per current chunk without re-embedding, and:
 
 ```bash
 python -m src.scripts.rebuild_index
 ```
 
-This rebuilds FAISS and `chunk_vectors` from the current `chunks` table.
+which re-embeds all chunks from the current `chunks` table.
 
 **Corpus Drift Between Documentation and Deployment**
 
-The retrieval benchmark was measured against a corpus of 1,105 stories, while the deployed instance has since grown to 1,299 stories.
+The retrieval benchmark was measured against a corpus of 1,105 stories, while the deployed instance has since grown to 1,399 stories.
 
 The existing metrics describe the earlier evaluation corpus. They should be recalculated against the newer index before being presented as current deployment performance.
 
@@ -1347,6 +1373,7 @@ Horizontal scaling would require a client-server database and shared vector stor
 - Introduce cross-encoder reranking to improve retrieval precision.
 - Expand the evaluation dataset and introduce graded relevance judgments.
 - Improve answer faithfulness and evidence-based refusal behavior.
+- Add a second sufficiency signal (entity/lexical coverage) and post-generation citation validation.
 - Implement cross-source deduplication.
 - Add persistent conversation history and multi-turn context.
 - Introduce topic clustering and discussion trend analysis.
