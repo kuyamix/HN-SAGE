@@ -11,7 +11,6 @@ Produces:
     docs/evidence/health_meta.txt   - when and where health was captured
     docs/evidence/secret_scan.txt   - tracked .env check + git-history secret scan
     docs/evidence/git.txt           - branch, HEAD, status, last commits
-    docs/evidence/index_check.txt   - local FAISS/mapping check (if data exists)
 """
 import argparse
 import datetime as dt
@@ -37,7 +36,6 @@ def run(cmd):
         encoding="utf-8",
         errors="replace",
     )
-
 
 
 def write(name: str, text: str) -> None:
@@ -119,16 +117,6 @@ def collect_pytest() -> None:
     print("  pytest:", tail[-1] if tail else f"exit {proc.returncode}")
 
 
-def collect_index_check() -> None:
-    db = ROOT / "data" / "hn.db"
-    fx = ROOT / "data" / "hn.faiss"
-    if not (db.exists() and fx.exists()):
-        write("index_check.txt", "skipped: data/hn.db or data/hn.faiss not present locally\n")
-        return
-    proc = run([sys.executable, "tools/check_index.py"])
-    write("index_check.txt", (proc.stdout + proc.stderr).strip() + "\n")
-
-
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base-url", default="https://hn-sage-production.up.railway.app")
@@ -140,7 +128,6 @@ def main() -> int:
     collect_health(args.base_url)
     if not args.skip_pytest:
         collect_pytest()
-    collect_index_check()
     print("done.")
     return 0
 
